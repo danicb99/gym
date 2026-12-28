@@ -8,6 +8,7 @@ import { getOutbox, enqueueOutbox, removeFromOutbox, updateOutboxRetries, markSe
 export const SYNC_EVENTS = {
   GET_PHONE_SESSION: 'GET_PHONE_SESSION',
   SET_COMPLETED: 'SET_COMPLETED',
+  EXERCISE_SKIPPED: 'EXERCISE_SKIPPED',
   WORKOUT_FINISHED: 'WORKOUT_FINISHED',
   SYNC_STATUS: 'SYNC_STATUS'
 }
@@ -78,6 +79,31 @@ export function enqueueSetCompletedEvent(context, slotId, setIndex, kg, reps, se
 }
 
 /**
+ * Encola un ejercicio saltado en el outbox persistente y lanza el vaciado
+ */
+export function enqueueExerciseSkippedEvent(context, slotId, exId, sessionId, dayId) {
+  const now = Date.now()
+  const sId = sessionId || `watch-${dayId || 'live'}-${now}`
+  const eventId = `watch-${sId}-skip-${slotId}-${now}-${++eventSequence}`
+  const event = {
+    v: 1,
+    id: eventId,
+    type: 'EXERCISE_SKIPPED',
+    ts: now,
+    src: 'watch',
+    payload: {
+      sessionId: sId,
+      dayId: dayId,
+      slotId: slotId,
+      exId: exId || '',
+      skippedAt: now
+    }
+  }
+  enqueueOutbox(event)
+  flushOutbox(context)
+}
+
+/**
  * Encola el fin de entreno en el outbox persistente y lanza el vaciado
  */
 export function enqueueWorkoutFinishedEvent(context, sessionSummary, sessionId) {
@@ -128,14 +154,16 @@ export async function flushOutbox(context) {
     for (const item of outbox) {
       console.log('[SyncBridge] Enviando evento de outbox con confirmación:', item.id, item.type)
       try {
+        const method = item.type === 'WORKOUT_FINISHED'
+          ? SYNC_EVENTS.WORKOUT_FINISHED
+          : (item.type === 'EXERCISE_SKIPPED' ? SYNC_EVENTS.EXERCISE_SKIPPED : SYNC_EVENTS.SET_COMPLETED)
         const response = await context.request({
-          method: item.type === 'WORKOUT_FINISHED' ? SYNC_EVENTS.WORKOUT_FINISHED : SYNC_EVENTS.SET_COMPLETED,
+          method: method,
           params: item
         }, { timeout: 10000 })
 
-        if (context && context.globalData) context.globalData.bleFailed = false
-
         if (response && response.ok === true) {
+          if (context && context.globalData) context.globalData.bleFailed = false
           console.log('[SyncBridge] Evento confirmado por el servidor:', item.id)
           if (removeFromOutbox(item.id)) removedAny = true
           if (item.type === 'WORKOUT_FINISHED') {
@@ -145,11 +173,20 @@ export async function flushOutbox(context) {
           // Éxito: continuar enviando el siguiente elemento en la cola
         } else {
           // Servidor o app-side devolvió error (ej. 429 rate limit o HTTP error)
+          const status = response && typeof response.status === 'number' ? response.status : 0
           const retries = (item.retries || 0) + 1
+          // No bloquear la cola indefinidamente por errores 4xx irrecuperables (salvo 429/408) o tras demasiados intentos
+          const isNonRetryable4xx = status >= 400 && status < 500 && status !== 408 && status !== 429
+          if (isNonRetryable4xx || retries > 12) {
+            console.log(`[SyncBridge] Descartando evento irrecuperable ${item.id} (status=${status}, retries=${retries})`)
+            if (removeFromOutbox(item.id)) removedAny = true
+            continue
+          }
           updateOutboxRetries(item.id, retries)
-          const delaySec = (response && response.retryAfter)
-            ? response.retryAfter
+          const rawDelay = (response && response.retryAfter)
+            ? Number(response.retryAfter)
             : (BACKOFF_STEPS[Math.min(retries - 1, BACKOFF_STEPS.length - 1)] || 300)
+          const delaySec = Math.max(5, Math.min(600, Number.isFinite(rawDelay) ? rawDelay : 60))
           console.log(`[SyncBridge] Reintento programado en ${delaySec}s para evento ${item.id}`)
           scheduleOutboxRetry(context, delaySec * 1000)
           retryScheduled = true
@@ -181,7 +218,8 @@ export async function flushOutbox(context) {
 }
 
 function scheduleOutboxRetry(context, delayMs) {
-  const appObj = (context && typeof context.getApp === 'function') ? context.getApp() : context
+  const globalApp = (typeof getApp === 'function') ? getApp() : null
+  const appObj = globalApp || context
   if (appObj && appObj._outboxRetryTimer) {
     clearTimeout(appObj._outboxRetryTimer)
     appObj._outboxRetryTimer = null
@@ -194,7 +232,7 @@ function scheduleOutboxRetry(context, delayMs) {
   const timer = setTimeout(() => {
     outboxRetryTimer = null
     if (appObj) appObj._outboxRetryTimer = null
-    flushOutbox(context)
+    flushOutbox(appObj)
   }, delayMs)
 
   outboxRetryTimer = timer

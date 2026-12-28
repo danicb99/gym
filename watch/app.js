@@ -6,7 +6,7 @@
 import { BaseApp } from '@zeppos/zml/base-app'
 import { loadWorkoutData, saveActiveSession, clearActiveSession, recordCompletedSession } from './utils/storage'
 import { ROUTINE_SLOTS, EXERCISE_CATALOG } from './utils/routine_data'
-import { requestPhoneLiveWorkout, enqueueSetCompletedEvent, enqueueWorkoutFinishedEvent, flushOutbox, getPendingOutboxCount } from './utils/sync_bridge'
+import { requestPhoneLiveWorkout, enqueueSetCompletedEvent, enqueueExerciseSkippedEvent, enqueueWorkoutFinishedEvent, flushOutbox, getPendingOutboxCount } from './utils/sync_bridge'
 import { mergeSessionLoggedSets } from './utils/merge'
 
 App(
@@ -21,6 +21,7 @@ App(
       slotExOverrides: {},    // slotId -> exId (sustituciones en caliente)
       customSlots: {},        // slotId -> exId (sustituciones predeterminadas persistentes)
       slotExtraSets: {},      // slotId -> delta de series añadidas/quitadas
+      skippedSlots: {},       // slotId -> timestamp de ejercicio saltado hoy
       phoneLiveSession: null, // Datos del entreno activo en el móvil si existe
       isPhoneSynced: false,   // True si la sesión actual está enlazada al móvil
       bleFailed: false,       // True si el último intento de comunicación BLE falló
@@ -58,8 +59,9 @@ App(
           this.globalData.currentSetIndex = saved.activeSession.currentSetIndex || 0
           this.globalData.sessionStartTime = saved.activeSession.sessionStartTime
           this.globalData.sessionLoggedSets = saved.activeSession.sessionLoggedSets || {}
-          this.globalData.slotExOverrides = saved.activeSession.slotExOverrides || {}
+          this.globalData.slotExOverrides = Object.assign({}, this.globalData.customSlots || {}, saved.activeSession.slotExOverrides || {})
           this.globalData.slotExtraSets = saved.activeSession.slotExtraSets || {}
+          this.globalData.skippedSlots = saved.activeSession.skippedSlots || {}
 
           // Restaurar descanso en curso. `endTime` es absoluto, así que la cuenta
           // sigue avanzando aunque la app se haya cerrado. Si ya venció se deja
@@ -126,6 +128,7 @@ App(
         sessionLoggedSets: this.globalData.sessionLoggedSets,
         slotExOverrides: this.globalData.slotExOverrides,
         slotExtraSets: this.globalData.slotExtraSets || {},
+        skippedSlots: this.globalData.skippedSlots || {},
         restTimer: this.globalData.restTimer || null
       })
     },
@@ -165,10 +168,10 @@ App(
         if (phoneSession && phoneSession.activeDayId && phoneSession.workoutActive !== false) {
           this.globalData.phoneLiveSession = phoneSession
           console.log('[VigorexiApp Watch] Entreno activo detectado en el móvil:', phoneSession.activeDayId)
-        } else {
-          this.globalData.phoneLiveSession = null
+          return phoneSession
         }
-        return this.globalData.phoneLiveSession
+        this.globalData.phoneLiveSession = null
+        return phoneSession && phoneSession.workoutActive === false ? phoneSession : null
       } catch (e) {
         console.log('[VigorexiApp Watch] No se pudo verificar sesión móvil:', e)
         return null
@@ -183,19 +186,20 @@ App(
       this.globalData.currentSetIndex = phoneSession.currentSetIndex || 0
       this.globalData.sessionStartTime = phoneSession.sessionStartTime || Date.now()
       this.globalData.sessionLoggedSets = phoneSession.sessionLoggedSets || {}
-      if (phoneSession.slotExOverrides) {
-        this.globalData.slotExOverrides = Object.assign({}, this.globalData.customSlots, phoneSession.slotExOverrides)
-        this.globalData.customSlots = Object.assign({}, this.globalData.customSlots, phoneSession.slotExOverrides)
+      if (phoneSession.customSlots) {
+        this.globalData.customSlots = Object.assign({}, this.globalData.customSlots, phoneSession.customSlots)
         const currentData = loadWorkoutData()
         saveWorkoutData(Object.assign({}, currentData, { customSlots: this.globalData.customSlots }))
+      }
+      if (phoneSession.slotExOverrides) {
+        this.globalData.slotExOverrides = Object.assign({}, this.globalData.customSlots, phoneSession.slotExOverrides)
       } else {
         this.globalData.slotExOverrides = Object.assign({}, this.globalData.customSlots)
       }
-      if (phoneSession.slotExtraSets) {
-        this.globalData.slotExtraSets = Object.assign({}, this.globalData.slotExtraSets, phoneSession.slotExtraSets)
-      }
+      this.globalData.slotExtraSets = phoneSession.slotExtraSets ? Object.assign({}, phoneSession.slotExtraSets) : {}
+      this.globalData.skippedSlots = phoneSession.skippedSlots ? Object.assign({}, phoneSession.skippedSlots) : {}
       if (phoneSession.previousSets) {
-        this.globalData.previousSets = phoneSession.previousSets
+        this.globalData.previousSets = Object.assign({}, this.globalData.previousSets, phoneSession.previousSets)
       }
       this.globalData.isPhoneSynced = true
 
@@ -216,7 +220,7 @@ App(
             active: true,
             endTime: rt.endTime || (now + remaining * 1000),
             remainingSeconds: remaining,
-            totalSeconds: rt.duration || 90,
+            totalSeconds: Math.max(remaining, rt.duration || 90),
             nextExerciseName: ex ? ex.name : '',
             nextSetNum: (this.globalData.currentSetIndex || 0) + 1
           }
@@ -243,14 +247,19 @@ App(
         phoneSession.sessionLoggedSets
       )
 
-      if (phoneSession.slotExOverrides) {
-        this.globalData.slotExOverrides = Object.assign({}, this.globalData.slotExOverrides, phoneSession.slotExOverrides)
-        this.globalData.customSlots = Object.assign({}, this.globalData.customSlots, phoneSession.slotExOverrides)
+      if (phoneSession.customSlots) {
+        this.globalData.customSlots = Object.assign({}, this.globalData.customSlots, phoneSession.customSlots)
         const currentData = loadWorkoutData()
         saveWorkoutData(Object.assign({}, currentData, { customSlots: this.globalData.customSlots }))
       }
+      if (phoneSession.slotExOverrides) {
+        this.globalData.slotExOverrides = Object.assign({}, this.globalData.slotExOverrides, phoneSession.slotExOverrides)
+      }
       if (phoneSession.slotExtraSets) {
         this.globalData.slotExtraSets = Object.assign({}, this.globalData.slotExtraSets, phoneSession.slotExtraSets)
+      }
+      if (phoneSession.skippedSlots && typeof phoneSession.skippedSlots === 'object') {
+        this.globalData.skippedSlots = Object.assign({}, this.globalData.skippedSlots || {}, phoneSession.skippedSlots)
       }
       if (phoneSession.previousSets) {
         this.globalData.previousSets = Object.assign({}, this.globalData.previousSets, phoneSession.previousSets)
@@ -274,7 +283,7 @@ App(
             active: true,
             endTime: rt.endTime || (now + remaining * 1000),
             remainingSeconds: remaining,
-            totalSeconds: rt.duration || 90,
+            totalSeconds: Math.max(remaining, rt.duration || 90),
             nextExerciseName: ex ? ex.name : '',
             nextSetNum: (this.globalData.currentSetIndex || 0) + 1
           }
@@ -306,8 +315,12 @@ App(
       this.globalData.sessionLoggedSets = {}
       this.globalData.slotExOverrides = Object.assign({}, this.globalData.customSlots || {})
       this.globalData.slotExtraSets = {}
+      this.globalData.skippedSlots = {}
       this.globalData.phoneLiveSession = null
       this.globalData.isPhoneSynced = false
+      this.globalData.hrHistory = []
+      this.globalData.hrMax = 0
+      this.globalData.heartRate = 0
       this.globalData.restTimer = {
         active: false,
         remainingSeconds: 90,
@@ -327,6 +340,7 @@ App(
       this.globalData.sessionLoggedSets = {}
       this.globalData.slotExOverrides = Object.assign({}, this.globalData.customSlots || {})
       this.globalData.slotExtraSets = {}
+      this.globalData.skippedSlots = {}
       this.globalData.phoneLiveSession = null
       this.globalData.hrHistory = []
       this.globalData.hrMax = 0
@@ -373,6 +387,33 @@ App(
       if (!this.globalData.slotExtraSets) this.globalData.slotExtraSets = {}
       this.globalData.slotExtraSets[slotId] = (this.globalData.slotExtraSets[slotId] || 0) - 1
       this.persistActiveSession()
+    },
+
+    isSlotSkipped(slotId) {
+      return !!(slotId && this.globalData.skippedSlots && this.globalData.skippedSlots[slotId])
+    },
+
+    skipCurrentExercise() {
+      const day = ROUTINE_SLOTS[this.globalData.activeDayId]
+      const slot = this.getActiveSlot()
+      if (!day || !Array.isArray(day.slots) || !slot) return { finished: true }
+      if (!this.globalData.skippedSlots) this.globalData.skippedSlots = {}
+      const exId = (this.globalData.slotExOverrides && this.globalData.slotExOverrides[slot.slotId]) || slot.defaultExId
+      this.globalData.skippedSlots[slot.slotId] = Date.now()
+      this.persistActiveSession()
+      enqueueExerciseSkippedEvent(this, slot.slotId, exId, this.globalData.sessionId, this.globalData.activeDayId)
+
+      let nextIdx = this.globalData.currentSlotIndex + 1
+      while (nextIdx < day.slots.length && this.isSlotSkipped(day.slots[nextIdx].slotId)) {
+        nextIdx++
+      }
+      if (nextIdx < day.slots.length) {
+        this.globalData.currentSlotIndex = nextIdx
+        this.globalData.currentSetIndex = 0
+        this.persistActiveSession()
+        return { finished: false, nextSlotIndex: nextIdx }
+      }
+      return { finished: true }
     },
 
     recordSet(slotId, setIndex, kg, reps) {
@@ -427,19 +468,29 @@ App(
         dayName: day ? day.title : 'Entrenamiento',
         durationMinutes: Math.max(1, durationMinutes),
         synced: false,
-        exercises: []
+        exercises: [],
+        skippedExercises: []
       }
 
       if (day && day.slots) {
         day.slots.forEach(slot => {
           const exId = this.globalData.slotExOverrides[slot.slotId] || slot.defaultExId
           const ex = EXERCISE_CATALOG[exId]
+          if (this.isSlotSkipped && this.isSlotSkipped(slot.slotId)) {
+            sessionSummary.skippedExercises.push({
+              slotId: slot.slotId,
+              exId: exId,
+              name: ex ? ex.name : slot.defaultExId
+            })
+            return
+          }
           const sets = this.globalData.sessionLoggedSets[slot.slotId] || []
           const completedSets = sets
             .map((s, idx) => (s && s.completed) ? Object.assign({}, s, { set: idx + 1 }) : null)
             .filter(Boolean)
           if (completedSets.length > 0) {
             sessionSummary.exercises.push({
+              slotId: slot.slotId,
               exId: exId,
               name: ex ? ex.name : slot.defaultExId,
               sets: completedSets
@@ -467,6 +518,7 @@ App(
       this.globalData.sessionLoggedSets = {}
       this.globalData.slotExOverrides = Object.assign({}, this.globalData.customSlots || {})
       this.globalData.slotExtraSets = {}
+      this.globalData.skippedSlots = {}
       this.globalData.isPhoneSynced = false
       this.globalData.phoneLiveSession = null
       this.globalData.hrHistory = []

@@ -110,7 +110,13 @@ Page(
         text_size: 19,
         text: isLastSlot ? '⏭️ Saltar al Resumen' : '⏭️ Saltar este Ejercicio',
         click_func: () => {
-          if (!isLastSlot) {
+          const res = (typeof app.skipCurrentExercise === 'function') ? app.skipCurrentExercise() : null
+          if (res && !res.finished) {
+            replace({ url: 'page/workout/index' })
+          } else if (res && res.finished) {
+            app.finishWorkout()
+            replace({ url: 'page/summary/index' })
+          } else if (!isLastSlot) {
             app.globalData.currentSlotIndex += 1
             app.globalData.currentSetIndex = 0
             replace({ url: 'page/workout/index' })

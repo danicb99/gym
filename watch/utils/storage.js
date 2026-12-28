@@ -6,6 +6,8 @@
 import { readFileSync, writeFileSync, statSync } from '@zos/fs'
 
 const STORAGE_FILE = 'vigorexiapp_data.json'
+const MAX_OUTBOX_SIZE = 200
+let memoryCache = null
 
 const DEFAULT_STORAGE = {
   activeSession: null,
@@ -16,6 +18,7 @@ const DEFAULT_STORAGE = {
 }
 
 export function loadWorkoutData() {
+  if (memoryCache) return memoryCache
   try {
     const fileStat = statSync({ path: STORAGE_FILE })
     if (fileStat) {
@@ -25,13 +28,15 @@ export function loadWorkoutData() {
       })
       if (content && typeof content === 'string') {
         const parsed = JSON.parse(content)
-        return Object.assign({}, DEFAULT_STORAGE, parsed)
+        memoryCache = Object.assign({}, DEFAULT_STORAGE, parsed && typeof parsed === 'object' ? parsed : {})
+        return memoryCache
       }
     }
   } catch (e) {
     console.log('[Storage] Error leyendo datos locales, usando por defecto:', e)
   }
-  return Object.assign({}, DEFAULT_STORAGE)
+  memoryCache = Object.assign({}, DEFAULT_STORAGE)
+  return memoryCache
 }
 
 export function saveWorkoutData(data) {
@@ -42,6 +47,7 @@ export function saveWorkoutData(data) {
       data: jsonStr,
       options: { encoding: 'utf8' }
     })
+    memoryCache = data
     return true
   } catch (e) {
     console.log('[Storage] Error guardando datos locales:', e)
@@ -61,6 +67,9 @@ export function enqueueOutbox(event) {
   const index = current.outbox.findIndex(e => e.id === event.id)
   if (index === -1) {
     current.outbox.push(event)
+    if (current.outbox.length > MAX_OUTBOX_SIZE) {
+      current.outbox = current.outbox.slice(current.outbox.length - MAX_OUTBOX_SIZE)
+    }
   } else {
     // Mismo evento re-encolado: actualizar payload sin perder el backoff acumulado
     current.outbox[index] = Object.assign({}, event, {

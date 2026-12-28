@@ -523,6 +523,7 @@ Page(BasePage({
     } else {
       vibrateShort()
       this.state.isPlankRunning = true
+      this.state.plankStartTime = Date.now()
       keepScreenActive(180000)
       if (this.state.cronoBtnWidget) {
         this.state.cronoBtnWidget.setProperty(hmUI.prop.TEXT, '⏹ PARAR')
@@ -533,7 +534,7 @@ Page(BasePage({
         this.state.repsWidget.setProperty(hmUI.prop.TEXT, this.getRepsDisplayStr())
       }
       this.state.plankTimer = setInterval(() => {
-        this.state.currentReps++
+        this.state.currentReps = Math.max(0, Math.floor((Date.now() - this.state.plankStartTime) / 1000))
         if (this.state.repsWidget) {
           this.state.repsWidget.setProperty(hmUI.prop.TEXT, this.getRepsDisplayStr())
         }
@@ -595,7 +596,7 @@ Page(BasePage({
         this.state.timerWidget.setProperty(hmUI.prop.COLOR, 0xfbbf24) // Gold / Amber
         this.state.timerWidget.setProperty(hmUI.prop.NORMAL_COLOR, 0x1e293b)
 
-        if (rem === 10 && !this.state.restPreWarned) {
+        if (rem <= 10 && rem > 0 && !this.state.restPreWarned) {
           this.state.restPreWarned = true
           vibratePreWarning()
         }
@@ -667,21 +668,23 @@ Page(BasePage({
     const totalSetsInSlot = app.getTotalSetsForSlot ? app.getTotalSetsForSlot(slot) : ((slot.sets && slot.sets.length) || 4)
     const restDuration = (ex && ex.rest) ? ex.rest : 90
 
-    // COMPROBAR SI ESTE SLOT ES PARTE DE UNA SUPERSERIE O BISERIE
+    // COMPROBAR SI ESTE SLOT ES PARTE DE UNA SUPERSERIE O BISERIE (si la pareja fue saltada, tratar como individual)
     if (slot && slot.pairSlotId && day && Array.isArray(day.slots)) {
       const pairedSlotIdx = day.slots.findIndex(s => s.slotId === slot.pairSlotId)
       const pairedSlot = pairedSlotIdx !== -1 ? day.slots[pairedSlotIdx] : null
+      const isPairSkipped = pairedSlot && typeof app.isSlotSkipped === 'function' && app.isSlotSkipped(pairedSlot.slotId)
       const pairType = slot.pairType || 'superserie'
       const pairRole = slot.pairRole || 'a'
       const pairRest = slot.pairRest || restDuration || 90
 
-      if (pairRole === 'a') {
+      if (!isPairSkipped && pairRole === 'a') {
         if (pairType === 'superserie') {
           // SUPERSERIE: Sin descanso tras el ejercicio 1. Salto inmediato al ejercicio 2 de la pareja
           if (pairedSlot) {
             app.globalData.currentSlotIndex = pairedSlotIdx
             // currentSetIndex se mantiene igual para la pareja (misma ronda)
             if (app.globalData.restTimer) app.globalData.restTimer.active = false
+            if (app.persistActiveSession) app.persistActiveSession()
             replace({ url: 'page/workout/index' })
             return
           }
@@ -695,7 +698,7 @@ Page(BasePage({
             return
           }
         }
-      } else {
+      } else if (!isPairSkipped) {
         // pairRole === 'b': Se ha completado la ronda de la pareja
         const hasMoreRounds = (app.globalData.currentSetIndex + 1 < totalSetsInSlot)
         if (hasMoreRounds) {
@@ -771,7 +774,7 @@ Page(BasePage({
       if (current && this.state.hrWidget) {
         this.state.hrWidget.setProperty(hmUI.prop.TEXT, `❤️ ${current}`)
       }
-      this.state.heartRateSensor.onCurrentChange(() => {
+      this.state.hrCallback = () => {
         const bpm = this.state.heartRateSensor.getCurrent()
         if (this.state.hrWidget && bpm > 0) {
           this.state.hrWidget.setProperty(hmUI.prop.TEXT, `❤️ ${bpm}`)
@@ -779,12 +782,16 @@ Page(BasePage({
           if (app && app.globalData) {
             if (!app.globalData.hrHistory) app.globalData.hrHistory = []
             app.globalData.hrHistory.push(bpm)
+            if (app.globalData.hrHistory.length > 1000) {
+              app.globalData.hrHistory.shift()
+            }
             if (!app.globalData.hrMax || bpm > app.globalData.hrMax) {
               app.globalData.hrMax = bpm
             }
           }
         }
-      })
+      }
+      this.state.heartRateSensor.onCurrentChange(this.state.hrCallback)
     } catch (e) {
       console.log('[Workout] Sensor de pulso no disponible:', e)
     }
@@ -794,7 +801,9 @@ Page(BasePage({
     this.enableWakeUpRelaunch()
     this.updateClockDisplay()
     this.updateTimerDisplay()
-    this.checkPhoneSyncOnDemand(false)
+    if (!this.state.isPlankRunning) {
+      this.checkPhoneSyncOnDemand(false)
+    }
     if (this.state.app && typeof this.state.app.flushPendingOutbox === 'function') {
       this.state.app.flushPendingOutbox()
     }
@@ -812,10 +821,11 @@ Page(BasePage({
     this.stopPlankTimer()
     this.stopWorkoutTicker()
     this.disableWakeUpRelaunch()
-    if (this.state.heartRateSensor) {
+    if (this.state.heartRateSensor && this.state.hrCallback) {
       try {
-        this.state.heartRateSensor.offCurrentChange()
+        this.state.heartRateSensor.offCurrentChange(this.state.hrCallback)
       } catch (e) {}
+      this.state.hrCallback = null
     }
   }
 }))

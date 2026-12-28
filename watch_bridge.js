@@ -87,6 +87,15 @@
     return headers;
   }
 
+  function escapeAttr(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
   function generateSecureSyncCode() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let result = '';
@@ -212,6 +221,7 @@
       rtEnd: payload.restTimer && payload.restTimer.active ? payload.restTimer.endTime : 0,
       logged: payload.sessionLoggedSets,
       overrides: payload.slotExOverrides,
+      skipped: payload.skippedSlots || {},
       start: payload.sessionStartTime || 0
     });
   }
@@ -281,26 +291,42 @@
         let firstUnfinishedSet = 0;
         let foundNext = false;
 
+        const daySkippedSlots = {};
+        if (workoutState.skippedSlots && typeof workoutState.skippedSlots === 'object') {
+          dayData.slots.forEach(slot => {
+            if (workoutState.skippedSlots[slot.slotId]) {
+              daySkippedSlots[slot.slotId] = workoutState.skippedSlots[slot.slotId];
+            }
+          });
+        }
+
         dayData.slots.forEach((slot, slotIdx) => {
           sessionLoggedSets[slot.slotId] = [];
+          const isSkipped = !!daySkippedSlots[slot.slotId];
           const slotSets = slot.sets || [];
           slotSets.forEach((sDef, sIdx) => {
             const rowId = `${slot.slotId}_${sIdx}`;
             const isDone = workoutState.completed && workoutState.completed.includes(rowId);
-            const kg = (workoutState.inputs && workoutState.inputs[`${rowId}_kg`]) || sDef[0] || 60;
-            const reps = (workoutState.inputs && workoutState.inputs[`${rowId}_reps`]) || sDef[1] || 10;
 
             if (isDone) {
+              const rawKg = (workoutState.inputs && workoutState.inputs[`${rowId}_kg`] !== undefined && workoutState.inputs[`${rowId}_kg`] !== '')
+                ? workoutState.inputs[`${rowId}_kg`]
+                : (sDef[0] !== undefined && sDef[0] !== null ? sDef[0] : 0);
+              const rawReps = (workoutState.inputs && workoutState.inputs[`${rowId}_reps`] !== undefined && workoutState.inputs[`${rowId}_reps`] !== '')
+                ? workoutState.inputs[`${rowId}_reps`]
+                : (sDef[1] !== undefined && sDef[1] !== null ? sDef[1] : 10);
+              const kg = Number(rawKg);
+              const reps = Number(rawReps);
               const setTs = (workoutState.setTimestamps && workoutState.setTimestamps[rowId]) 
                 || (workoutState.sessionStartTime && workoutState.sessionStartTime[activeDay]) 
                 || Date.now();
               sessionLoggedSets[slot.slotId][sIdx] = {
-                kg: Number(kg),
-                reps: Number(reps),
+                kg: Number.isFinite(kg) ? kg : 0,
+                reps: Number.isFinite(reps) ? reps : 0,
                 completed: true,
                 completedAt: setTs
               };
-            } else if (!foundNext) {
+            } else if (!foundNext && !isSkipped) {
               firstUnfinishedSlot = slotIdx;
               firstUnfinishedSet = sIdx;
               foundNext = true;
@@ -386,6 +412,8 @@
           sessionStartTime: (workoutState.sessionStartTime && workoutState.sessionStartTime[activeDay]) || null,
           sessionLoggedSets: sessionLoggedSets,
           slotExOverrides: Object.assign({}, workoutState.customSlots, workoutState.tempSlots),
+          customSlots: Object.assign({}, workoutState.customSlots),
+          skippedSlots: daySkippedSlots,
           previousSets: filteredPrevious,
           restTimer: restTimerPayload,
           timestamp: Date.now()
@@ -524,6 +552,9 @@
         const sId = sum.sessionId || sum.dayId || 'fin';
         const dStr = sum.date || data.timestamp || '';
         id = `legacy-fin-${sId}-${dStr}`;
+      } else if (type === 'EXERCISE_SKIPPED' || type === 'EXERCISE_UNSKIPPED') {
+        const slot = payload.slotId || data.slotId || '';
+        id = `legacy-skip-${slot}-${data.ts || data.timestamp || Date.now()}`;
       } else {
         id = `legacy-unk-${Date.now()}`;
       }
@@ -666,7 +697,7 @@
           : (isIso ? 0 : kgNum);
         const setNum = Number.isFinite(Number(st.set)) ? Number(st.set) : idx + 1;
         setsLog.push({ set: setNum, kg: kgNum, reps: repsNum, est1RM: est1RM });
-        if (kgNum > bestKg) {
+        if (kgNum > bestKg || (kgNum === bestKg && repsNum > bestReps)) {
           bestKg = kgNum;
           bestReps = repsNum;
         }
@@ -689,8 +720,10 @@
 
       if (target) {
         target.sets = mergeSessionSets(target.sets, setsLog);
-        target.bestKg = Math.max(Number(target.bestKg) || 0, bestKg);
-        target.bestReps = Math.max(Number(target.bestReps) || 0, bestReps);
+        if (bestKg > (Number(target.bestKg) || 0) || (bestKg === (Number(target.bestKg) || 0) && bestReps > (Number(target.bestReps) || 0))) {
+          target.bestKg = bestKg;
+          target.bestReps = bestReps;
+        }
         target.best1RM = Math.max(Number(target.best1RM) || 0, best1RM);
         if (!target.sessionId && recordIds.length) target.sessionId = recordIds[0];
         if (ex.notes && !target.notes) target.notes = ex.notes;
@@ -733,6 +766,13 @@
         },
         cache: 'no-store'
       });
+      if (resp.status === 429) {
+        const retryHeader = resp.headers ? resp.headers.get('Retry-After') : null;
+        const retrySec = Math.max(5, Math.min(600, parseInt(retryHeader, 10) || 60));
+        rateLimitResetTime = Date.now() + (retrySec * 1000);
+        updateSyncPillStatus('rate_limited', retrySec);
+        return;
+      }
       if (!resp.ok) return;
       const text = await resp.text();
       if (!text) return;
@@ -740,9 +780,7 @@
       for (const line of lines) {
         try {
           const raw = JSON.parse(line);
-          if (raw && raw.id) {
-            setLastNtfyId(raw.id);
-          }
+          let processedOk = true;
           if (raw && raw.event === 'message' && raw.message) {
             const data = typeof raw.message === 'string' ? JSON.parse(raw.message) : raw.message;
             if (!data) continue;
@@ -750,16 +788,24 @@
             const ntfyTime = raw.time ? Number(raw.time) * 1000 : 0;
             const ts = data.ts || data.timestamp || ntfyTime || 0;
             // Descartar mensajes más viejos que 12 horas
-            if (ts > 0 && Date.now() - ts > CATCHUP_MAX_AGE_MS) continue;
+            if (ts > 0 && Date.now() - ts > CATCHUP_MAX_AGE_MS) {
+              if (raw.id) setLastNtfyId(raw.id);
+              continue;
+            }
 
             const isFresh = ts > 0 && (Date.now() - ts < 120000);
             const type = data.type || (data.payload && data.payload.type);
 
             if (type === 'SET_COMPLETED') {
-              handleSetCompletedFromWatch(data, { silent: !isFresh });
+              processedOk = handleSetCompletedFromWatch(data, { silent: !isFresh }) !== false;
             } else if (type === 'WORKOUT_FINISHED') {
-              handleWorkoutFinishedFromWatch(data, { silent: !isFresh });
+              processedOk = handleWorkoutFinishedFromWatch(data, { silent: !isFresh }) !== false;
+            } else if (type === 'EXERCISE_SKIPPED') {
+              processedOk = handleExerciseSkippedFromWatch(data, { silent: !isFresh }) !== false;
             }
+          }
+          if (processedOk && raw && raw.id) {
+            setLastNtfyId(raw.id);
           }
         } catch (e) {}
       }
@@ -779,8 +825,12 @@
     }
 
     try {
-      const sseUrl = activeConfig.token
-        ? `${RELAY_WATCH_TO_PHONE}/sse?auth=${encodeURIComponent(activeConfig.token.trim())}`
+      const trimmedToken = (activeConfig.token || '').trim();
+      const ntfyAuthB64 = trimmedToken
+        ? btoa(`Bearer ${trimmedToken}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        : '';
+      const sseUrl = ntfyAuthB64
+        ? `${RELAY_WATCH_TO_PHONE}/sse?auth=${encodeURIComponent(ntfyAuthB64)}`
         : `${RELAY_WATCH_TO_PHONE}/sse`;
       syncEventSource = new EventSource(sseUrl);
 
@@ -803,6 +853,8 @@
             handleSetCompletedFromWatch(data);
           } else if (type === 'WORKOUT_FINISHED') {
             handleWorkoutFinishedFromWatch(data);
+          } else if (type === 'EXERCISE_SKIPPED') {
+            handleExerciseSkippedFromWatch(data);
           }
         } catch (err) {
           console.warn('[WatchBridge] Error parseando mensaje del reloj:', err);
@@ -976,6 +1028,64 @@
     return true;
   }
 
+  function handleExerciseSkippedFromWatch(eventData, opts = {}) {
+    const unboxed = unboxWatchMessage(eventData);
+    if (!unboxed) return false;
+    const { id, payload, ts } = unboxed;
+    if (isMsgProcessed(id)) return true;
+
+    const slotId = payload.slotId;
+    const dayId = payload.dayId;
+    const sessionId = payload.sessionId || null;
+    const skippedAt = payload.skippedAt || ts || Date.now();
+    if (!slotId) return false;
+
+    if (typeof workoutState !== 'undefined' && workoutState) {
+      if (sessionId && Array.isArray(workoutState.sessions) &&
+          workoutState.sessions.some(s => s && (s.sessionId === sessionId || s.id === sessionId))) {
+        markMsgProcessed(id);
+        return true;
+      }
+      const activeSessionId = dayId && workoutState.sessionIds ? workoutState.sessionIds[dayId] : null;
+      if (sessionId && activeSessionId && activeSessionId !== sessionId) {
+        markMsgProcessed(id);
+        return true;
+      }
+      if (!workoutState.skippedSlots || typeof workoutState.skippedSlots !== 'object') {
+        workoutState.skippedSlots = {};
+      }
+      if (typeof window.skipExercise === 'function') {
+        window.skipExercise(slotId, { silent: true, fromWatch: true, ts: skippedAt, immediate: true });
+      } else {
+        workoutState.skippedSlots[slotId] = skippedAt;
+        if (typeof persistStateRaw === 'function') persistStateRaw();
+      }
+      if (dayId && (!workoutState.sessionStartTime || !workoutState.sessionStartTime[dayId])) {
+        if (!workoutState.sessionStartTime) workoutState.sessionStartTime = {};
+        workoutState.sessionStartTime[dayId] = skippedAt;
+      }
+      if (dayId && sessionId) {
+        if (!workoutState.sessionIds) workoutState.sessionIds = {};
+        if (!workoutState.sessionIds[dayId]) workoutState.sessionIds[dayId] = sessionId;
+      }
+    }
+
+    markMsgProcessed(id);
+    lastSuccessfulReceiveTime = Date.now();
+    lastSuccessfulSyncTime = Date.now();
+    renderSyncPill();
+    if (!opts.silent) {
+      const exId = payload.exId || '';
+      const exName = (typeof EXERCISE_CATALOG !== 'undefined' && EXERCISE_CATALOG[exId]) ? EXERCISE_CATALOG[exId].name : 'Ejercicio';
+      if (typeof window.showToastWithUndo === 'function' && typeof window.unskipExercise === 'function') {
+        window.showToastWithUndo(`⌚ Saltado: ${exName}`, () => window.unskipExercise(slotId));
+      } else {
+        showWatchToast(`⌚ Saltado desde el reloj: ${exName}`);
+      }
+    }
+    return true;
+  }
+
   // 4. Manejar fin de entreno desde el reloj con deduplicación idempotente por sessionId
   function handleWorkoutFinishedFromWatch(eventData, opts = {}) {
     const unboxed = unboxWatchMessage(eventData);
@@ -1013,15 +1123,23 @@
 
     console.log('[WatchBridge] Fin de entreno recibido desde el reloj:', id, sessionId);
     try {
-      let durMin = summary.durationMinutes || 45;
-      if (durMin > 150) {
+      let durMin = Number(summary.durationMinutes);
+      let watchDurationSource = 'measured';
+      if (!Number.isFinite(durMin) || durMin <= 0) {
+        durMin = 45;
+        watchDurationSource = 'estimated';
+      } else if (durMin > 150) {
         const totalSets = (summary.exercises || []).reduce((acc, ex) => acc + (ex.sets ? ex.sets.length : 0), 0);
         durMin = totalSets > 0 ? Math.max(20, Math.min(90, Math.round(6 + totalSets * 2.5))) : 45;
+        watchDurationSource = 'estimated';
       }
       const durationFormatted = durMin >= 60 
         ? `${Math.floor(durMin / 60)}h ${durMin % 60}m` 
         : `${durMin} min`;
 
+      const totalSetsWatch = (summary.exercises || []).reduce((acc, ex) => acc + (ex.sets ? ex.sets.length : 0), 0);
+      const plannedSetsWatch = (typeof getDayTotalSets === 'function') ? getDayTotalSets(summary.dayId, false) : undefined;
+      const watchMode = (summary.mode === 'express' || summary.mode === 'full') ? summary.mode : 'full';
       const record = {
         id: sessionId,
         sessionId: sessionId,
@@ -1030,11 +1148,21 @@
         dayName: summary.dayName || summary.dayId,
         durationMinutes: durMin,
         durationFormatted: durationFormatted,
-        exercises: summary.exercises || []
+        exercises: summary.exercises || [],
+        skippedExercises: Array.isArray(summary.skippedExercises) ? summary.skippedExercises : [],
+        mode: watchMode,
+        plannedSets: plannedSetsWatch,
+        completedSets: totalSetsWatch,
+        durationSource: watchDurationSource,
+        durationScope: 'session-start',
+        source: 'watch'
       };
+      if (Number.isFinite(Number(summary.hrAvg)) && Number(summary.hrAvg) > 0) record.hrAvg = Math.round(Number(summary.hrAvg));
+      if (Number.isFinite(Number(summary.hrMax)) && Number(summary.hrMax) > 0) record.hrMax = Math.round(Number(summary.hrMax));
 
       insertSessionSorted(record);
       registerSessionHistory(record);
+      if (typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
 
       if (workoutState.sessionStartTime) delete workoutState.sessionStartTime[summary.dayId];
       if (workoutState.lastActivityTime) delete workoutState.lastActivityTime[summary.dayId];
@@ -1046,9 +1174,23 @@
         summary.exercises.forEach(ex => {
           if (!ex.exId || !Array.isArray(ex.sets)) return;
           if (!workoutState.previous[ex.exId]) workoutState.previous[ex.exId] = {};
+          const exCat = (typeof EXERCISE_CATALOG !== 'undefined') ? EXERCISE_CATALOG[ex.exId] : null;
+          const mType = exCat && exCat.metricType;
           ex.sets.forEach((st, sIdx) => {
             if (st && (st.kg !== undefined || st.reps !== undefined)) {
-              workoutState.previous[ex.exId][sIdx] = `${st.kg}kg × ${st.reps}`;
+              const kgNum = Number(st.kg) || 0;
+              const repsNum = Number(st.reps) || 0;
+              let formatted = '';
+              if (mType === 'isometria') {
+                formatted = kgNum > 0 && repsNum > 0 ? `+${kgNum}kg × ${repsNum}s` : (repsNum > 0 ? `${repsNum}s` : `+${kgNum}kg`);
+              } else if (mType === 'peso_corporal') {
+                formatted = kgNum > 0 && repsNum > 0 ? `+${kgNum}kg × ${repsNum}` : (repsNum > 0 ? `${repsNum} reps` : `+${kgNum}kg`);
+              } else if (mType === 'unilateral') {
+                formatted = kgNum > 0 && repsNum > 0 ? `${st.kg}kg × ${st.reps}/lado` : (repsNum > 0 ? `${st.reps}/lado` : `${st.kg} kg`);
+              } else {
+                formatted = `${st.kg}kg × ${st.reps}`;
+              }
+              workoutState.previous[ex.exId][sIdx] = formatted;
             }
           });
         });
@@ -1070,13 +1212,19 @@
 
       // Limpiar en workoutState las series completadas del día archivado
       const dayData = typeof ROUTINE_SLOTS !== 'undefined' && ROUTINE_SLOTS[summary.dayId];
-      if (dayData && dayData.slots && Array.isArray(workoutState.completed)) {
+      if (dayData && dayData.slots) {
         dayData.slots.forEach(slot => {
-          workoutState.completed = workoutState.completed.filter(c => !c.startsWith(slot.slotId + '_'));
+          const prefix = slot.slotId + '_';
+          if (Array.isArray(workoutState.completed)) {
+            workoutState.completed = workoutState.completed.filter(c => !c.startsWith(prefix));
+          }
           if (workoutState.inputs) {
             Object.keys(workoutState.inputs).forEach(k => {
-              if (k.startsWith(slot.slotId + '_')) delete workoutState.inputs[k];
+              if (k.startsWith(prefix)) delete workoutState.inputs[k];
             });
+          }
+          if (workoutState.skippedSlots && workoutState.skippedSlots[slot.slotId]) {
+            delete workoutState.skippedSlots[slot.slotId];
           }
         });
       }
@@ -1139,9 +1287,6 @@
     const durText = (summary && summary.durationMinutes) ? ` (${summary.durationMinutes} min)` : '';
     if (!opts.silent) {
       showWatchToast(`⌚ ¡Entrenamiento completado y guardado desde el reloj!${durText}`);
-    }
-    if (typeof loadWorkoutState === 'function') {
-      loadWorkoutState();
     }
 
     return true;
@@ -1409,10 +1554,16 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'watchSyncModal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-label', 'Sincronización Reloj');
       modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;';
       modal.onclick = (e) => {
         if (e.target === modal) closeWatchSyncModal();
       };
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.style.display === 'flex') closeWatchSyncModal();
+      });
       document.body.appendChild(modal);
     }
 
@@ -1462,10 +1613,10 @@
             <span style="font-size:22px;">⌚</span>
             <div>
               <h3 style="font-size:17px;font-weight:700;margin:0;color:#f8fafc;">Sincronización Reloj</h3>
-              <div style="font-size:12px;color:#94a3b8;">Amazfit Active 2 • VigorexiApp v1.5.0</div>
+              <div style="font-size:12px;color:#94a3b8;">Amazfit Active 2 • VigorexiApp v1.8.4</div>
             </div>
           </div>
-          <button onclick="window.VigorexiWatchSync.closeModal()" style="background:#1e293b;border:none;color:#94a3b8;font-size:18px;width:32px;height:32px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
+          <button type="button" aria-label="Cerrar sincronización" onclick="window.VigorexiWatchSync.closeModal()" style="background:#1e293b;border:none;color:#94a3b8;font-size:18px;width:32px;height:32px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
         </div>
 
         <!-- Estado en tiempo real -->
@@ -1533,7 +1684,8 @@
           ` : ''}
 
           <div style="display:flex;gap:6px;margin-bottom:10px;">
-            <input type="text" id="syncCodeInput" value="${cfg.code}" style="flex:1;background:#090d16;border:1px solid #334155;border-radius:10px;padding:8px 10px;color:#f8fafc;font-size:12px;font-family:monospace;" placeholder="Mínimo 24 caracteres">
+            <label for="syncCodeInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">Código privado de sincronización</label>
+            <input type="text" id="syncCodeInput" value="${escapeAttr(cfg.code)}" style="flex:1;background:#090d16;border:1px solid #334155;border-radius:10px;padding:8px 10px;color:#f8fafc;font-size:12px;font-family:monospace;" placeholder="Mínimo 24 caracteres">
             <button id="btnCopySyncCode" style="background:#334155;border:none;color:#cbd5e1;padding:8px 12px;border-radius:10px;cursor:pointer;font-size:12px;" title="Copiar código">📋</button>
           </div>
 
@@ -1556,12 +1708,12 @@
           <summary style="cursor:pointer;color:#94a3b8;font-weight:600;user-select:none;">⚙️ Servidor Relay y Autenticación (Avanzado)</summary>
           <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
             <div>
-              <label style="color:#cbd5e1;display:block;margin-bottom:4px;font-size:11px;">URL del Servidor Relay:</label>
-              <input type="text" id="syncServerInput" value="${cfg.server}" style="width:100%;box-sizing:border-box;background:#090d16;border:1px solid #334155;border-radius:8px;padding:6px 10px;color:#f8fafc;font-size:12px;">
+              <label for="syncServerInput" style="color:#cbd5e1;display:block;margin-bottom:4px;font-size:11px;">URL del Servidor Relay:</label>
+              <input type="text" id="syncServerInput" value="${escapeAttr(cfg.server)}" style="width:100%;box-sizing:border-box;background:#090d16;border:1px solid #334155;border-radius:8px;padding:6px 10px;color:#f8fafc;font-size:12px;">
             </div>
             <div>
-              <label style="color:#cbd5e1;display:block;margin-bottom:4px;font-size:11px;">Token de Autorización Bearer (Opcional):</label>
-              <input type="password" id="syncTokenInput" value="${cfg.token}" placeholder="Token para servidor privado" style="width:100%;box-sizing:border-box;background:#090d16;border:1px solid #334155;border-radius:8px;padding:6px 10px;color:#f8fafc;font-size:12px;">
+              <label for="syncTokenInput" style="color:#cbd5e1;display:block;margin-bottom:4px;font-size:11px;">Token de Autorización Bearer (Opcional):</label>
+              <input type="password" id="syncTokenInput" value="${escapeAttr(cfg.token)}" placeholder="Token para servidor privado" style="width:100%;box-sizing:border-box;background:#090d16;border:1px solid #334155;border-radius:8px;padding:6px 10px;color:#f8fafc;font-size:12px;">
             </div>
             <button id="btnSaveAdvanced" style="align-self:flex-end;background:#38bdf8;color:#090d16;border:none;padding:6px 14px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;margin-top:4px;">Guardar servidor</button>
           </div>
@@ -1571,6 +1723,13 @@
 
     modal.style.display = 'flex';
 
+    const refreshIfOpen = (delay) => {
+      setTimeout(() => {
+        const m = document.getElementById('watchSyncModal');
+        if (m && m.style.display === 'flex') openWatchSyncModal();
+      }, delay);
+    };
+
     // Event handlers
     const btnForce = document.getElementById('btnForceSyncNow');
     if (btnForce) {
@@ -1579,7 +1738,7 @@
         showWatchToast('⌚ Forzando sincronización inmediata...');
         scheduleBroadcast(0);
         catchUpFromWatch();
-        setTimeout(openWatchSyncModal, 500);
+        refreshIfOpen(500);
       };
     }
 
@@ -1588,7 +1747,7 @@
       btnReconn.onclick = () => {
         showWatchToast('🔄 Reconectando canal SSE...');
         startListeningToWatchEvents(true);
-        setTimeout(openWatchSyncModal, 600);
+        refreshIfOpen(600);
       };
     }
 
@@ -1612,12 +1771,16 @@
     if (btnCopyFull) {
       btnCopyFull.onclick = () => {
         const input = document.getElementById('syncCodeInput');
+        const srvInput = document.getElementById('syncServerInput');
+        const tokInput = document.getElementById('syncTokenInput');
         const code = input ? input.value.trim() : cfg.code;
-        const text = `export const SYNC_CONFIG = {\n  SYNC_CODE: '${code}',\n  SERVER_URL: '${cfg.server}',\n  AUTH_TOKEN: '${cfg.token}'\n};\n`;
+        const srv = srvInput ? (srvInput.value.trim() || 'https://ntfy.sh') : cfg.server;
+        const tok = tokInput ? tokInput.value.trim() : cfg.token;
+        const text = `export const SYNC_CONFIG = {\n  SYNC_CODE: ${JSON.stringify(code)},\n  SERVER_URL: ${JSON.stringify(srv)},\n  AUTH_TOKEN: ${JSON.stringify(tok)}\n};\n`;
         navigator.clipboard.writeText(text).then(() => {
           showWatchToast('📄 Texto completo copiado para config.js');
         }).catch(() => {
-          input.select();
+          if (input) input.select();
           showWatchToast('📄 Código copiado');
         });
       };
@@ -1647,7 +1810,7 @@
         startListeningToWatchEvents();
         scheduleBroadcast(500);
         catchUpFromWatch();
-        setTimeout(openWatchSyncModal, 700);
+        refreshIfOpen(700);
       };
     }
 
@@ -1663,7 +1826,7 @@
         startListeningToWatchEvents(true);
         scheduleBroadcast(500);
         catchUpFromWatch();
-        setTimeout(openWatchSyncModal, 600);
+        refreshIfOpen(600);
       };
     }
   }
@@ -1683,16 +1846,19 @@
     };
   }
 
-  // Hooking en saveRestTimerState para emitir inicio y cambio de descanso al reloj
+  // Hooking en saveRestTimerState para emitir inicio, ajuste (+30s) y cambio de descanso al reloj
   const origSaveRestTimer = window.saveRestTimerState;
   let lastRestTimerActiveState = false;
+  let lastRestTimerEndTime = 0;
   if (typeof origSaveRestTimer === 'function') {
     window.saveRestTimerState = function(...args) {
       const res = origSaveRestTimer.apply(this, args);
       const isNowActive = typeof isTimerActive !== 'undefined' ? !!isTimerActive : false;
-      // Solo emitir broadcast si cambió el estado de descanso (iniciado o finalizado), nunca durante el conteo
-      if (isNowActive !== lastRestTimerActiveState) {
+      const curEndTime = (isNowActive && typeof timerEndTime !== 'undefined') ? Number(timerEndTime) || 0 : 0;
+      const endChanged = Math.abs(curEndTime - lastRestTimerEndTime) > 1500;
+      if (isNowActive !== lastRestTimerActiveState || endChanged) {
         lastRestTimerActiveState = isNowActive;
+        lastRestTimerEndTime = curEndTime;
         scheduleBroadcast(1500);
       }
       return res;
@@ -1700,7 +1866,11 @@
   }
 
   // Iniciar al cargar la página y cuando la app vuelve a primer plano
+  let lastForegroundRun = 0;
   function onAppForeground() {
+    const now = Date.now();
+    if (now - lastForegroundRun < 800) return;
+    lastForegroundRun = now;
     startListeningToWatchEvents();
     catchUpFromWatch();
     scheduleBroadcast(500);
@@ -1753,6 +1923,7 @@
     mergeSessionSets,
     clearSetTimestampsForDay,
     handleSetCompletedFromWatch,
+    handleExerciseSkippedFromWatch,
     handleWorkoutFinishedFromWatch,
     determineCurrentSyncStatus,
     getWatchStatusInfo,

@@ -17,6 +17,7 @@ Page({
     arcWidget: null,
     clockWidget: null,
     timerInterval: null,
+    finishTimeout: null,
     preWarned: false
   },
 
@@ -28,7 +29,7 @@ Page({
     this.enableWakeUpRelaunch()
     const timerData = this.state.app.globalData.restTimer
     this.state.totalSeconds = (timerData && timerData.totalSeconds) || 90
-    if (timerData && timerData.endTime && timerData.endTime > Date.now()) {
+    if (timerData && timerData.endTime) {
       this.state.remainingSeconds = Math.max(0, Math.round((timerData.endTime - Date.now()) / 1000))
     } else {
       this.state.remainingSeconds = (timerData && timerData.remainingSeconds) || 90
@@ -202,17 +203,23 @@ Page({
   },
 
   addTime(seconds) {
+    if (this.state.finishTimeout) { clearTimeout(this.state.finishTimeout); this.state.finishTimeout = null }
     this.state.remainingSeconds += seconds
     this.state.totalSeconds = Math.max(this.state.totalSeconds, this.state.remainingSeconds)
-    if (this.state.remainingSeconds > 10) {
-      this.state.preWarned = false
-    }
-    if (this.state.app && this.state.app.globalData.restTimer) {
-      this.state.app.globalData.restTimer.remainingSeconds = this.state.remainingSeconds
-      this.state.app.globalData.restTimer.endTime = Date.now() + this.state.remainingSeconds * 1000
-      this.state.app.globalData.restTimer.totalSeconds = this.state.totalSeconds
+    if (this.state.remainingSeconds > 10) this.state.preWarned = false
+    const rt = this.state.app && this.state.app.globalData.restTimer
+    if (rt) {
+      rt.active = true
+      rt.remainingSeconds = this.state.remainingSeconds
+      rt.endTime = Date.now() + this.state.remainingSeconds * 1000
+      rt.totalSeconds = this.state.totalSeconds
       if (this.state.app.persistActiveSession) this.state.app.persistActiveSession()
     }
+    if (this.state.digitsWidget) {
+      this.state.digitsWidget.setProperty(hmUI.prop.COLOR, THEME_COLORS.timerAmber)
+      this.state.digitsWidget.setProperty(hmUI.prop.TEXT_SIZE, 72)
+    }
+    if (!this.state.timerInterval) this.startCountdown()
     this.updateUI()
   },
 
@@ -240,7 +247,7 @@ Page({
       this.updateUI()
       this.updateClockDisplay()
 
-      if (this.state.remainingSeconds === 10 && !this.state.preWarned) {
+      if (this.state.remainingSeconds <= 10 && this.state.remainingSeconds > 0 && !this.state.preWarned) {
         this.state.preWarned = true
         vibratePreWarning()
       }
@@ -258,10 +265,12 @@ Page({
 
     if (this.state.digitsWidget) {
       this.state.digitsWidget.setProperty(hmUI.prop.COLOR, 0x10b981)
+      this.state.digitsWidget.setProperty(hmUI.prop.TEXT_SIZE, 44)
       this.state.digitsWidget.setProperty(hmUI.prop.TEXT, '¡A POR ELLO!')
     }
 
-    setTimeout(() => {
+    this.state.finishTimeout = setTimeout(() => {
+      this.state.finishTimeout = null
       this.finishRest()
     }, 1200)
   },
@@ -281,10 +290,18 @@ Page({
       clearInterval(this.state.timerInterval)
       this.state.timerInterval = null
     }
+    if (this.state.finishTimeout) {
+      clearTimeout(this.state.finishTimeout)
+      this.state.finishTimeout = null
+    }
   },
 
   onResume() {
     this.enableWakeUpRelaunch()
+    const timerData = this.state.app ? this.state.app.globalData.restTimer : null
+    if (timerData && timerData.endTime) {
+      this.state.remainingSeconds = Math.max(0, Math.round((timerData.endTime - Date.now()) / 1000))
+    }
     this.updateUI()
     this.updateClockDisplay()
     if (this.state.app && typeof this.state.app.flushPendingOutbox === 'function') {

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#060a12">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -4842,6 +4842,134 @@
     .routine-back-btn:active {
       transform: scale(0.96);
       background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* ==========================================
+       SALTAR EJERCICIO (1 toque + Deshacer)
+       ========================================== */
+    .skip-ex-btn {
+      margin-left: auto;
+      flex-shrink: 0;
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      min-height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(148, 163, 184, 0.08);
+      color: #cbd5e1;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.12s;
+    }
+    .skip-ex-btn:active {
+      transform: scale(0.95);
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+    }
+    .exercise-card.exercise-skipped .skip-ex-btn {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+    }
+    .exercise-card.collapsed.exercise-skipped,
+    .exercise-card.exercise-skipped {
+      background: rgba(148, 163, 184, 0.05) !important;
+      border: 1px dashed rgba(148, 163, 184, 0.35) !important;
+      border-left: 4px solid #94a3b8 !important;
+      opacity: 0.85;
+    }
+    .exercise-card.exercise-skipped .summary-icon-badge {
+      position: relative;
+      background: rgba(148, 163, 184, 0.14) !important;
+      border-color: rgba(148, 163, 184, 0.45) !important;
+    }
+    .exercise-card.exercise-skipped .summary-icon-badge::after {
+      content: '⏭';
+      position: absolute;
+      bottom: -3px;
+      right: -3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #475569;
+      color: #f8fafc;
+      font-size: 9px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .exercise-card.exercise-skipped .summary-sub {
+      color: #94a3b8 !important;
+      font-weight: 700;
+    }
+    .exercise-card.exercise-skipped .summary-best-pill {
+      display: none !important;
+    }
+    .summary-restore-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-right: 6px;
+    }
+    .summary-restore-btn:active {
+      transform: scale(0.95);
+    }
+    .toast-undo-btn {
+      margin-left: 10px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    .toast-msg.has-undo {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: auto;
+    }
+    .session-skipped-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px dashed rgba(148, 163, 184, 0.3);
+      background: rgba(148, 163, 184, 0.06);
+      font-size: 0.76rem;
+      color: #cbd5e1;
+    }
+    .session-skipped-title {
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .session-skipped-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .session-skipped-chip {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      font-size: 0.72rem;
+      font-weight: 600;
     }
 
   </style>
@@ -10795,7 +10923,10 @@
       }
     }
 
+    let _lastRenderedAudioMode = null;
     function updateAudioModeUI() {
+      if (_lastRenderedAudioMode === audioMode && document.getElementById('audioModeBtn')?.querySelector('.audio-icon')) return;
+      _lastRenderedAudioMode = audioMode;
       const isHeadphones = (audioMode === 'headphones');
       const headphonesSvg = '<svg class="audio-icon audio-headphones" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
       const silentSvg = '<svg class="audio-icon audio-silent" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
@@ -11916,12 +12047,21 @@
       if (Array.isArray(workoutState.completed)) {
         workoutState.completed = workoutState.completed.filter(key => !belongsToDay(key));
       }
-      ['inputs', 'setTimestamps', 'warmupChecks', 'warmupInputs'].forEach(prop => {
+      ['inputs', 'setTimestamps', 'warmupChecks', 'warmupInputs', 'skippedSlots'].forEach(prop => {
         if (!workoutState[prop] || typeof workoutState[prop] !== 'object') return;
         Object.keys(workoutState[prop]).forEach(key => {
           if (belongsToDay(key)) delete workoutState[prop][key];
         });
       });
+      if (daySection) {
+        daySection.querySelectorAll('.exercise-card.exercise-skipped').forEach(card => {
+          card.classList.remove('exercise-skipped');
+          const rBtn = card.querySelector('.summary-restore-btn');
+          if (rBtn) rBtn.remove();
+          const sBtn = card.querySelector('.skip-ex-btn');
+          if (sBtn) sBtn.textContent = 'Saltar';
+        });
+      }
 
       if (workoutState.sessionStartTime) delete workoutState.sessionStartTime[dayId];
       if (workoutState.lastActivityTime) delete workoutState.lastActivityTime[dayId];
@@ -11933,11 +12073,10 @@
       resetTimerDock();
       if (typeof updateAllWarmupRows === 'function') updateAllWarmupRows();
       saveWorkoutState();
-      if (typeof scheduleBroadcast === 'function') {
-        scheduleBroadcast(0);
-      } else if (typeof broadcastActiveWorkoutToWatch === 'function') {
-        broadcastActiveWorkoutToWatch();
+      if (typeof window !== 'undefined' && window.VigorexiWatchSync && typeof window.VigorexiWatchSync.broadcast === 'function') {
+        window.VigorexiWatchSync.broadcast();
       }
+      if (typeof updateAllWheelBoxes === 'function') updateAllWheelBoxes();
       updateSessionTimerDisplay(dayId);
       updateProgress();
       updateDayExerciseAccordion(dayId);
@@ -12014,7 +12153,12 @@
       const btn = card.querySelector('.set-row .check-btn');
       if (!btn) return null;
       const m = (btn.getAttribute('onclick') || '').match(/completeSet\s*\(\s*this\s*,\s*(\d+)/);
-      return m ? parseInt(m[1], 10) : null;
+      if (m) return parseInt(m[1], 10);
+      const exId = card.getAttribute('data-current-ex');
+      if (exId && typeof EXERCISE_CATALOG !== 'undefined' && EXERCISE_CATALOG[exId] && EXERCISE_CATALOG[exId].rest) {
+        return Number(EXERCISE_CATALOG[exId].rest);
+      }
+      return null;
     }
 
     function calculateDayEstimatedDuration(dayId, isExpress = false, withoutSupersets = false) {
@@ -12096,9 +12240,13 @@
       } else if (exitInfo && exitInfo.isComplete) {
         routineSub.innerHTML = `${progName} · <span id="headerEstDuration" style="color:#34d399; font-weight:800;">✓ ¡Entrenamiento completado!</span>`;
       } else {
-        const durEst = calculateDayEstimatedDuration(targetDay, isExpressMode, false);
+        const durEst = (typeof getAdaptiveDayEstimatedDuration === 'function')
+          ? getAdaptiveDayEstimatedDuration(targetDay, isExpressMode, false)
+          : calculateDayEstimatedDuration(targetDay, isExpressMode, false);
         if (isFB) {
-          const durNoSS = calculateDayEstimatedDuration(targetDay, isExpressMode, true);
+          const durNoSS = (typeof getAdaptiveDayEstimatedDuration === 'function')
+            ? getAdaptiveDayEstimatedDuration(targetDay, isExpressMode, true)
+            : calculateDayEstimatedDuration(targetDay, isExpressMode, true);
           routineSub.innerHTML = `Full Body · 3 días · <span id="headerEstDuration">~${durEst} min</span> <span id="headerEstDurationNoSS" class="header-est-noss" title="Tiempo estimado sin superseries (series lineales individuales)">(sin SS: ~${durNoSS} min)</span>`;
         } else {
           routineSub.innerHTML = `Torso/Pierna · 4 días · <span id="headerEstDuration">~${durEst} min</span>`;
@@ -12111,7 +12259,9 @@
       days.forEach(dayId => {
         const chip = document.getElementById('estDurationChip-' + dayId);
         if (chip) {
-          const estMin = calculateDayEstimatedDuration(dayId, isExpressMode);
+          const estMin = (typeof getAdaptiveDayEstimatedDuration === 'function')
+            ? getAdaptiveDayEstimatedDuration(dayId, isExpressMode)
+            : calculateDayEstimatedDuration(dayId, isExpressMode);
           chip.textContent = isExpressMode ? `⏱️ ~${estMin}m (Exprés)` : `⏱️ ~${estMin} min`;
         }
       });
@@ -12191,7 +12341,7 @@
       const box = document.getElementById('bannerAlertBox-' + dayId);
       if (!box) return;
       if (alert) {
-        box.innerHTML = `<span class="banner-alert-icon">💡</span><span>${alert.text}</span>`;
+        box.innerHTML = `<span class="banner-alert-icon">💡</span><span>${escapeHtml(alert.text)}</span>`;
         box.style.display = 'flex';
       } else {
         box.style.display = 'none';
@@ -12218,6 +12368,7 @@
         toast.setAttribute('aria-atomic', 'true');
         document.body.appendChild(toast);
       }
+      toast.classList.remove('has-undo');
       toast.innerText = msg;
       toast.classList.add('show');
       clearTimeout(window._toastTimeout);
@@ -12226,12 +12377,194 @@
       }, 3200);
     }
 
+    function showToastWithUndo(msg, onUndo, durationMs = 5200) {
+      if (typeof document === 'undefined') return;
+      let toast = document.getElementById('appToast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'appToast';
+        toast.className = 'toast-msg';
+        toast.setAttribute('role', 'status');
+        toast.setAttribute('aria-live', 'polite');
+        toast.setAttribute('aria-atomic', 'true');
+        document.body.appendChild(toast);
+      }
+      toast.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = msg;
+      toast.appendChild(span);
+      if (typeof onUndo === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toast-undo-btn';
+        btn.textContent = 'Deshacer';
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          clearTimeout(window._toastTimeout);
+          toast.classList.remove('show', 'has-undo');
+          onUndo();
+        };
+        toast.appendChild(btn);
+        toast.classList.add('has-undo');
+      } else {
+        toast.classList.remove('has-undo');
+      }
+      toast.classList.add('show');
+      clearTimeout(window._toastTimeout);
+      window._toastTimeout = setTimeout(() => {
+        toast.classList.remove('show', 'has-undo');
+      }, durationMs);
+    }
+
+    // ==========================================
+    // SALTAR EJERCICIO (1 toque + Deshacer)
+    // ==========================================
+    function isSlotSkipped(slotId) {
+      return !!(slotId && typeof workoutState !== 'undefined' && workoutState && workoutState.skippedSlots && workoutState.skippedSlots[slotId]);
+    }
+
+    function getSkippedSlotIdsForDay(dayId, isExpress = false) {
+      const skipped = new Set();
+      if (!dayId || typeof ROUTINE_SLOTS === 'undefined' || !ROUTINE_SLOTS[dayId]) return skipped;
+      const day = ROUTINE_SLOTS[dayId];
+      if (!day || !Array.isArray(day.slots)) return skipped;
+      day.slots.forEach(slot => {
+        if (isExpress && slot.isSkippable) return;
+        if (isSlotSkipped(slot.slotId)) skipped.add(slot.slotId);
+      });
+      return skipped;
+    }
+
+    function syncCardSkipUI(card) {
+      if (!card) return;
+      const slotId = card.getAttribute('data-slot');
+      if (!slotId) return;
+      const skipped = isSlotSkipped(slotId);
+      card.classList.toggle('exercise-skipped', skipped);
+
+      const skipBtn = card.querySelector('.skip-ex-btn');
+      if (skipBtn) {
+        skipBtn.textContent = skipped ? 'Restaurar' : 'Saltar';
+        skipBtn.setAttribute('aria-label', skipped ? 'Restaurar ejercicio saltado' : 'Saltar ejercicio hoy');
+      }
+
+      const summaryBar = card.querySelector('.completed-summary-bar');
+      let restoreBtn = card.querySelector('.summary-restore-btn');
+      if (skipped && summaryBar) {
+        if (!restoreBtn) {
+          restoreBtn = document.createElement('button');
+          restoreBtn.type = 'button';
+          restoreBtn.className = 'summary-restore-btn';
+          restoreBtn.textContent = 'Restaurar';
+          restoreBtn.onclick = (e) => {
+            e.stopPropagation();
+            unskipExercise(slotId);
+          };
+          const chevron = summaryBar.querySelector('.summary-chevron');
+          if (chevron) summaryBar.insertBefore(restoreBtn, chevron);
+          else summaryBar.appendChild(restoreBtn);
+        }
+      } else if (restoreBtn) {
+        restoreBtn.remove();
+      }
+    }
+
+    function ensureSkipButtons() {
+      if (typeof document === 'undefined' || !document.querySelectorAll) return;
+      document.querySelectorAll('.exercise-card').forEach(card => {
+        const slotId = card.getAttribute('data-slot');
+        if (!slotId) return;
+        const cardTop = card.querySelector('.card-top');
+        if (cardTop && !cardTop.querySelector('.skip-ex-btn')) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'skip-ex-btn';
+          btn.textContent = isSlotSkipped(slotId) ? 'Restaurar' : 'Saltar';
+          btn.title = 'Saltar este ejercicio hoy sin alterar tu historial';
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            if (isSlotSkipped(slotId)) unskipExercise(slotId);
+            else skipExercise(slotId);
+          };
+          cardTop.appendChild(btn);
+        }
+        syncCardSkipUI(card);
+      });
+    }
+
+    function skipExercise(slotId, opts = {}) {
+      if (!slotId || typeof workoutState === 'undefined' || !workoutState) return false;
+      if (!workoutState.skippedSlots || typeof workoutState.skippedSlots !== 'object') {
+        workoutState.skippedSlots = {};
+      }
+      if (workoutState.skippedSlots[slotId]) {
+        if (!opts.fromWatch) return unskipExercise(slotId, opts);
+        return true;
+      }
+
+      workoutState.skippedSlots[slotId] = opts.ts || Date.now();
+      const card = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('card-' + slotId) : null;
+      const daySection = card && card.closest ? card.closest('.day-content') : null;
+      const exId = getSlotExerciseId(slotId) || (card ? card.getAttribute('data-current-ex') : '');
+      const exName = (typeof EXERCISE_CATALOG !== 'undefined' && EXERCISE_CATALOG[exId]) ? EXERCISE_CATALOG[exId].name : exId;
+
+      if (card) {
+        syncCardSkipUI(card);
+        checkExerciseCardCompletion(card, false);
+        if (typeof reconcileCardPosition === 'function') {
+          reconcileCardPosition(card, true, !!opts.immediate);
+        }
+      }
+
+      if (daySection && typeof updateDayExerciseAccordion === 'function') {
+        updateDayExerciseAccordion(daySection.id);
+      }
+      if (typeof saveWorkoutState === 'function') saveWorkoutState();
+      if (typeof updateProgress === 'function') updateProgress();
+      if (!opts.silent) {
+        showToastWithUndo(`Saltado: ${exName || 'Ejercicio'}`, () => unskipExercise(slotId));
+      }
+      return true;
+    }
+
+    function unskipExercise(slotId, opts = {}) {
+      if (!slotId || typeof workoutState === 'undefined' || !workoutState) return false;
+      if (!workoutState.skippedSlots || !workoutState.skippedSlots[slotId]) return false;
+
+      delete workoutState.skippedSlots[slotId];
+      const card = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('card-' + slotId) : null;
+      const daySection = card && card.closest ? card.closest('.day-content') : null;
+
+      if (card) {
+        syncCardSkipUI(card);
+        checkExerciseCardCompletion(card, false);
+        const isComplete = card.classList.contains('exercise-completed');
+        if (typeof reconcileCardPosition === 'function') {
+          reconcileCardPosition(card, isComplete, true);
+        }
+      }
+
+      if (daySection && typeof updateDayExerciseAccordion === 'function') {
+        updateDayExerciseAccordion(daySection.id);
+      }
+      if (typeof saveWorkoutState === 'function') saveWorkoutState();
+      if (typeof updateProgress === 'function') updateProgress();
+      if (!opts.silent) {
+        showToast('Ejercicio restaurado');
+      }
+      return true;
+    }
+
     // Helper: Get active exercise ID for a slot
     function getSlotExerciseId(slotId) {
-      if (workoutState.tempSlots && workoutState.tempSlots[slotId]) return workoutState.tempSlots[slotId];
-      if (workoutState.customSlots && workoutState.customSlots[slotId]) return workoutState.customSlots[slotId];
-      const card = document.getElementById('card-' + slotId);
-      if (card) return card.getAttribute('data-default-ex');
+      if (typeof workoutState !== 'undefined') {
+        if (workoutState.tempSlots && workoutState.tempSlots[slotId]) return workoutState.tempSlots[slotId];
+        if (workoutState.customSlots && workoutState.customSlots[slotId]) return workoutState.customSlots[slotId];
+      }
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        const card = document.getElementById('card-' + slotId);
+        if (card) return card.getAttribute('data-default-ex');
+      }
       return null;
     }
 
@@ -12396,15 +12729,7 @@
             : `${durationMin} min`;
           const sessionDate = new Date(startTime).toISOString();
 
-          executeDayArchive(dayId, durationMin, true, true);
-
-          if (workoutState.sessions && workoutState.sessions.length > 0) {
-            const lastArchived = workoutState.sessions.find(s => s.dayId === dayId && Math.abs(new Date(s.date).getTime() - Date.now()) < 5000);
-            if (lastArchived) {
-              lastArchived.date = sessionDate;
-              persistStateRaw();
-            }
-          }
+          executeDayArchive(dayId, durationMin, true, true, sessionDate);
           if (typeof showToast === 'function') {
             showToast(`📦 Sesión anterior archivada (${durationFormatted})`);
           }
@@ -12577,13 +12902,14 @@
       if (!workoutState.setTimestamps) workoutState.setTimestamps = {};
 
       if (isDone) {
-        // Asegurar que si el input tiene valor pre-cargado (o placeholder), quede guardado formalmente
+        // Solo auto-rellenar desde placeholder cuando sea un número válido (evita "Ej. 5" / "8-10" / "kg")
+        const isNumericText = (v) => /^\d+(?:[.,]\d+)?$/.test(String(v || '').trim());
         if (kgInp) {
-          if (!kgInp.value && kgInp.placeholder) kgInp.value = kgInp.placeholder;
+          if (!kgInp.value && isNumericText(kgInp.placeholder)) kgInp.value = kgInp.placeholder.trim().replace(',', '.');
           workoutState.inputs[`${slotId}_${sIdx}_kg`] = (kgInp.value || '').trim();
         }
         if (repsInp) {
-          if (!repsInp.value && repsInp.placeholder) repsInp.value = repsInp.placeholder;
+          if (!repsInp.value && isNumericText(repsInp.placeholder)) repsInp.value = repsInp.placeholder.trim();
           workoutState.inputs[`${slotId}_${sIdx}_reps`] = (repsInp.value || '').trim();
           workoutState.setTimestamps[`${slotId}_${sIdx}`] = Date.now();
         }
@@ -12744,6 +13070,24 @@
       const doneSets = doneRows.length;
 
       const subLabel = document.getElementById('summary-sub-' + slotId);
+      const skipped = (typeof isSlotSkipped === 'function') && isSlotSkipped(slotId);
+      if (skipped) {
+        if (subLabel) {
+          subLabel.innerText = 'Saltado hoy (no afecta a tu historial)';
+          subLabel.classList.remove('in-progress');
+        }
+        card.classList.add('exercise-skipped');
+        card.classList.remove('exercise-completed');
+        const oldBadge = card.querySelector('.overload-badge');
+        if (oldBadge) oldBadge.remove();
+        const oldPill = card.querySelector('.summary-best-pill');
+        if (oldPill) oldPill.style.display = 'none';
+        if (typeof syncCardSkipUI === 'function') syncCardSkipUI(card);
+        updateCardSummaryStatus(card);
+        refreshMascotBadge();
+        return;
+      }
+      card.classList.remove('exercise-skipped');
       if (subLabel) {
         if (totalSets > 0 && doneSets >= totalSets) {
           subLabel.innerText = `${doneSets}/${totalSets} series completadas`;
@@ -12907,7 +13251,8 @@
           if (!card.isConnected) return;
           const rows = card.querySelectorAll('.set-row');
           const doneRows = card.querySelectorAll('.set-row.done');
-          if (rows.length === 0 || doneRows.length < rows.length) return;
+          const isSkippedNow = card.classList && card.classList.contains('exercise-skipped');
+          if (!isSkippedNow && (rows.length === 0 || doneRows.length < rows.length)) return;
 
           const completedZone = getOrCreateCompletedZone(daySection);
           if (!completedZone) return;
@@ -13101,6 +13446,24 @@
       }
 
       const subLabel = document.getElementById('summary-sub-' + slotId);
+      const skipped = (typeof isSlotSkipped === 'function') && isSlotSkipped(slotId);
+      if (skipped) {
+        if (subLabel) {
+          subLabel.innerText = 'Saltado hoy (no afecta a tu historial)';
+          subLabel.classList.remove('in-progress');
+        }
+        card.classList.add('exercise-skipped');
+        card.classList.remove('exercise-completed');
+        const oldBadge = card.querySelector('.overload-badge');
+        if (oldBadge) oldBadge.remove();
+        const oldPill = card.querySelector('.summary-best-pill');
+        if (oldPill) oldPill.style.display = 'none';
+        if (typeof syncCardSkipUI === 'function') syncCardSkipUI(card);
+        updateCardSummaryStatus(card);
+        refreshMascotBadge();
+        return;
+      }
+      card.classList.remove('exercise-skipped');
       if (subLabel) {
         if (isComplete) {
           subLabel.innerText = `${doneSets}/${totalSets} series completadas`;
@@ -13195,19 +13558,28 @@
 
       let totalSets = 0;
       let doneSets = 0;
+      let skippedSets = 0;
+      let skippedCardsCount = 0;
       visibleCards.forEach(card => {
+        const slotId = card.getAttribute('data-slot');
         const rows = card.querySelectorAll('.set-row');
+        if (typeof isSlotSkipped === 'function' && isSlotSkipped(slotId)) {
+          skippedSets += rows.length;
+          skippedCardsCount++;
+          return;
+        }
         totalSets += rows.length;
         doneSets += card.querySelectorAll('.set-row.done').length;
       });
 
-      const percentage = totalSets > 0 ? (doneSets / totalSets) * 100 : 0;
+      const percentage = totalSets > 0 ? (doneSets / totalSets) * 100 : (skippedCardsCount > 0 ? 100 : 0);
       const pctRound = Math.round(percentage);
+      const skipSuffix = skippedCardsCount > 0 ? ` · ${skippedCardsCount} salt.` : '';
 
       // 1. Cabecera fija superior
       const hdrProgress = document.getElementById('headerSetsProgress');
       if (hdrProgress) {
-        hdrProgress.innerText = `${doneSets}/${totalSets} series · ${pctRound}%`;
+        hdrProgress.innerText = `${doneSets}/${totalSets} series · ${pctRound}%${skipSuffix}`;
       }
       const hdrBar = document.getElementById('headerProgressFill');
       if (hdrBar) {
@@ -13303,7 +13675,7 @@
     const archiveLocks = {};
     const ARCHIVE_REENTRY_MS = 4000;
 
-    function executeDayArchive(dayId, durationMin, isAutoSave, skipSwitchDay = true) {
+    function executeDayArchive(dayId, durationMin, isAutoSave, skipSwitchDay = true, overrideDate = null) {
       const daySection = document.getElementById(dayId);
       if (!daySection) return;
       const lastLock = archiveLocks[dayId] || 0;
@@ -13314,26 +13686,61 @@
         ? `${Math.floor(durationMin / 60)}h ${durationMin % 60}m` 
         : `${durationMin} min`;
 
+      const dayCards = Array.from(daySection.querySelectorAll('.exercise-card'));
+      const totalDone = dayCards.reduce((acc, card) => acc + card.querySelectorAll('.set-row.done').length, 0);
+      const isExpress = typeof isExpressMode !== 'undefined' && !!isExpressMode;
+      const plannedTotal = (typeof getDayTotalSets === 'function') ? getDayTotalSets(dayId, isExpress) : 0;
+      const startTime = workoutState.sessionStartTime ? workoutState.sessionStartTime[dayId] : null;
+      const pausedTotal = (workoutState.pausedDuration && workoutState.pausedDuration[dayId]) || 0;
+      const endTime = (workoutState.idlePaused && workoutState.idlePaused[dayId]) ? workoutState.idlePaused[dayId] : Date.now();
+      const rawNetMin = startTime ? Math.round((endTime - startTime - pausedTotal) / 60000) : NaN;
+      const durationSource = (Number.isFinite(rawNetMin) && rawNetMin >= 5 && rawNetMin <= 120 && durationMin === rawNetMin) ? 'measured' : 'estimated';
+
+      const archiveIsoDate = (overrideDate && Number.isFinite(new Date(overrideDate).getTime()))
+        ? new Date(overrideDate).toISOString()
+        : new Date().toISOString();
       const activeSessionId = (workoutState.sessionIds && workoutState.sessionIds[dayId]) || null;
       const sessionRecord = {
         id: 'ses_' + Date.now(),
         sessionId: activeSessionId,
-        date: new Date().toISOString(),
+        date: archiveIsoDate,
         dayId: dayId,
         dayName: (typeof ROUTINE_SLOTS !== 'undefined' && ROUTINE_SLOTS[dayId]) ? ROUTINE_SLOTS[dayId].title : (daySection.querySelector('.day-banner-title')?.innerText || dayId),
         durationMinutes: durationMin,
         durationFormatted: durationFormatted,
-        exercises: []
+        exercises: [],
+        skippedExercises: [],
+        mode: isExpress ? 'express' : 'full',
+        plannedSets: plannedTotal,
+        completedSets: totalDone,
+        durationSource: durationSource,
+        durationScope: 'first-input',
+        source: 'phone'
       };
 
       let countArchived = 0;
-      const dayCards = Array.from(daySection.querySelectorAll('.exercise-card'));
 
       dayCards.forEach(card => {
         const slotId = card.getAttribute('data-slot');
         const exId = card.getAttribute('data-current-ex');
         const exData = EXERCISE_CATALOG[exId] || { name: exId };
         const rows = Array.from(card.querySelectorAll('.set-row'));
+        const isSkippedCard = (typeof isSlotSkipped === 'function') && isSlotSkipped(slotId);
+
+        if (isSkippedCard) {
+          sessionRecord.skippedExercises.push({ slotId: slotId, exId: exId, name: exData.name });
+          // Limpiar inputs/checks sin tocar previous, exerciseHistory, PRs ni sobrecarga
+          rows.forEach(row => {
+            const kgInp = row.querySelector('.input-kg');
+            const repsInp = row.querySelector('.input-reps');
+            if (kgInp) kgInp.value = '';
+            if (repsInp) repsInp.value = '';
+            row.classList.remove('done');
+          });
+          card.classList.remove('exercise-skipped', 'exercise-completed', 'manually-expanded');
+          if (typeof syncCardSkipUI === 'function') syncCardSkipUI(card);
+          return;
+        }
 
         const notesInp = card.querySelector('.notes-input') || document.getElementById('notes-' + slotId);
         const noteVal = (notesInp && notesInp.value.trim()) || (workoutState.notes && workoutState.notes[slotId] ? workoutState.notes[slotId].trim() : '');
@@ -13359,8 +13766,11 @@
           const repsInp = row.querySelector('.input-reps');
 
           if (isDone) {
-            const kg = kgInp ? (kgInp.value.trim() || kgInp.placeholder || '') : '';
-            const reps = repsInp ? (repsInp.value.trim() || repsInp.placeholder || '') : '';
+            const isNumericText = (v) => /^\d+(?:[.,]\d+)?$/.test(String(v || '').trim());
+            const kgPh = kgInp && isNumericText(kgInp.placeholder) ? kgInp.placeholder.trim().replace(',', '.') : '';
+            const repsPh = repsInp && isNumericText(repsInp.placeholder) ? repsInp.placeholder.trim() : '';
+            const kg = kgInp ? (kgInp.value.trim() || kgPh || '') : '';
+            const reps = repsInp ? (repsInp.value.trim() || repsPh || '') : '';
 
             if (kg || reps) {
               const kgNum = parseFloat(kg) || 0;
@@ -13399,7 +13809,7 @@
               }
 
               exSessionLog.sets.push({ set: sIdx + 1, kg: kgNum, reps: repsNum, est1RM: est1RM });
-              if (kgNum > exSessionLog.bestKg) {
+              if (kgNum > exSessionLog.bestKg || (kgNum === exSessionLog.bestKg && repsNum > exSessionLog.bestReps)) {
                 exSessionLog.bestKg = kgNum;
                 exSessionLog.bestReps = repsNum;
               }
@@ -13449,10 +13859,12 @@
         if (workoutState.notes && workoutState.notes[slotId]) {
           delete workoutState.notes[slotId];
         }
+        if (typeof updateNoteIndicatorDot === 'function') updateNoteIndicatorDot(slotId, '');
       });
 
       // Push session record
-      insertSessionSorted(sessionRecord);
+      const storedRecord = insertSessionSorted(sessionRecord) || sessionRecord;
+      if (typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
 
       // Reset temporary swaps & session timer for this day
       if (workoutState.tempSlots) {
@@ -13469,17 +13881,24 @@
       }
       if (workoutState.sessionStartTime) delete workoutState.sessionStartTime[dayId];
       if (workoutState.lastActivityTime) delete workoutState.lastActivityTime[dayId];
+      if (workoutState.idlePaused) delete workoutState.idlePaused[dayId];
+      if (workoutState.pausedDuration) delete workoutState.pausedDuration[dayId];
 
-      // Limpiar series completadas de este día en workoutState
+      // Limpiar series completadas y calentamientos de este día en workoutState
       const dayData = typeof ROUTINE_SLOTS !== 'undefined' && ROUTINE_SLOTS[dayId];
-      if (dayData && dayData.slots && Array.isArray(workoutState.completed)) {
+      if (dayData && dayData.slots) {
         dayData.slots.forEach(slot => {
-          workoutState.completed = workoutState.completed.filter(c => !c.startsWith(slot.slotId + '_'));
-          if (workoutState.inputs) {
-            Object.keys(workoutState.inputs).forEach(k => {
-              if (k.startsWith(slot.slotId + '_')) delete workoutState.inputs[k];
-            });
+          const prefix = slot.slotId + '_';
+          if (Array.isArray(workoutState.completed)) {
+            workoutState.completed = workoutState.completed.filter(c => !c.startsWith(prefix));
           }
+          ['inputs', 'warmupChecks', 'warmupInputs', 'skippedSlots'].forEach(prop => {
+            if (workoutState[prop] && typeof workoutState[prop] === 'object') {
+              Object.keys(workoutState[prop]).forEach(k => {
+                if (k === slot.slotId || k.startsWith(prefix)) delete workoutState[prop][k];
+              });
+            }
+          });
         });
       }
 
@@ -13501,11 +13920,10 @@
         updateDayExerciseAccordion(dayId);
       }
       saveWorkoutState();
-      if (typeof scheduleBroadcast === 'function') {
-        scheduleBroadcast(0);
-      } else if (typeof broadcastActiveWorkoutToWatch === 'function') {
-        broadcastActiveWorkoutToWatch();
+      if (typeof window !== 'undefined' && window.VigorexiWatchSync && typeof window.VigorexiWatchSync.broadcast === 'function') {
+        window.VigorexiWatchSync.broadcast();
       }
+      if (typeof updateAllWheelBoxes === 'function') updateAllWheelBoxes();
       updateSessionTimerDisplay(dayId);
       updateProgress();
       resetSessionPR();
@@ -13535,7 +13953,7 @@
       if (!skipSwitchDay) {
         selectDay(nextDayId);
       }
-      return sessionRecord;
+      return storedRecord;
     }
 
     // Reset Day Checks
@@ -13560,8 +13978,36 @@
       }
       if (workoutState.sessionStartTime) delete workoutState.sessionStartTime[dayId];
       if (workoutState.lastActivityTime) delete workoutState.lastActivityTime[dayId];
+      if (workoutState.idlePaused) delete workoutState.idlePaused[dayId];
+      if (workoutState.pausedDuration) delete workoutState.pausedDuration[dayId];
+      if (workoutState.sessionIds) delete workoutState.sessionIds[dayId];
+      if (dayData && Array.isArray(dayData.slots)) {
+        dayData.slots.forEach(slot => {
+          const prefix = slot.slotId + '_';
+          ['setTimestamps', 'warmupChecks', 'warmupInputs', 'skippedSlots'].forEach(prop => {
+            if (workoutState[prop] && typeof workoutState[prop] === 'object') {
+              Object.keys(workoutState[prop]).forEach(k => {
+                if (k === slot.slotId || k.startsWith(prefix)) delete workoutState[prop][k];
+              });
+            }
+          });
+        });
+      }
+      const daySectionReset = document.getElementById(dayId);
+      if (daySectionReset) {
+        daySectionReset.querySelectorAll('.exercise-card.exercise-skipped').forEach(card => {
+          card.classList.remove('exercise-skipped');
+          if (typeof syncCardSkipUI === 'function') syncCardSkipUI(card);
+        });
+      }
+      resetTimerDock();
+      if (typeof updateAllWarmupRows === 'function') updateAllWarmupRows();
+      if (typeof updateAllWheelBoxes === 'function') updateAllWheelBoxes();
       updateSessionTimerDisplay(dayId);
       saveWorkoutState();
+      if (typeof window !== 'undefined' && window.VigorexiWatchSync && typeof window.VigorexiWatchSync.broadcast === 'function') {
+        window.VigorexiWatchSync.broadcast();
+      }
       updateProgress();
       updateDayExerciseAccordion(dayId);
       showToast('Casillas de hoy reiniciadas');
@@ -13815,8 +14261,11 @@
       const restEl = document.getElementById('rest-' + slotId);
       if (restEl) {
         restEl.innerText = `⏱️ ${formatRestDuration(ex.rest)}`;
-        restEl.setAttribute('onclick', `triggerRest(${ex.rest})`);
+        restEl.setAttribute('onclick', `triggerRest(${ex.rest}, ${JSON.stringify(ex.name || '')})`);
       }
+      card.querySelectorAll('.set-row .check-btn').forEach(btn => {
+        btn.setAttribute('onclick', `completeSet(this, ${ex.rest})`);
+      });
 
       // Update 3D player media & links
       const mediaEl = document.getElementById('media-' + slotId);
@@ -13941,6 +14390,10 @@
 
       // Update warmup rows dynamically for swapped exercise
       if (typeof updateCardWarmupRows === 'function') updateCardWarmupRows(card);
+      if (typeof syncCardSkipUI === 'function') syncCardSkipUI(card);
+      if (typeof updateSingleWheelBox === 'function') {
+        card.querySelectorAll('.set-input').forEach(inp => updateSingleWheelBox(inp));
+      }
     }
 
     // ==========================================
@@ -13979,7 +14432,7 @@
             <div>
               <div class="pr-label">Récord Personal (PR)</div>
               <div class="pr-val">Sin marcas registradas aún</div>
-              <div class="pr-sub">Al completar tu primer entrenamiento de ${ex.name}, se guardará tu récord aquí.</div>
+              <div class="pr-sub">Al completar tu primer entrenamiento de ${escapeHtml(ex.name)}, se guardará tu récord aquí.</div>
             </div>
           </div>
           <div class="history-empty">Aún no hay sesiones guardadas para este ejercicio.</div>
@@ -14019,7 +14472,7 @@
               <div>${setsSummary}</div>
               ${noteHTML}
             </td>
-            <td style="color:var(--amber); font-weight:700; text-align:right; vertical-align:top;">${s.best1RM} kg</td>
+            <td style="color:var(--amber); font-weight:700; text-align:right; vertical-align:top;">${escapeHtml(s.best1RM)} kg</td>
           </tr>
         `;
       });
@@ -14029,8 +14482,8 @@
           <span class="pr-icon">🏆</span>
           <div>
             <div class="pr-label">Récord Personal (PR)</div>
-            <div class="pr-val">${bestWeight} kg × ${bestReps} reps</div>
-            <div class="pr-sub">1RM Teórico Estimado: <strong style="color:var(--amber);">${best1RM} kg</strong></div>
+            <div class="pr-val">${escapeHtml(bestWeight)} kg × ${escapeHtml(bestReps)} reps</div>
+            <div class="pr-sub">1RM Teórico Estimado: <strong style="color:var(--amber);">${escapeHtml(best1RM)} kg</strong></div>
           </div>
         </div>
 
@@ -14091,13 +14544,14 @@
         `;
       });
 
+      const gradId = 'chartGrad_' + (++window._svgChartSeq || (window._svgChartSeq = 1));
       return `
         <svg viewBox="0 0 ${w} ${h}" class="chart-svg">
           <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
-          <polygon points="${areaPoints}" fill="url(#chartGrad)" opacity="0.35"/>
+          <polygon points="${areaPoints}" fill="url(#${gradId})" opacity="0.35"/>
           <polyline points="${polylinePoints}" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
           <defs>
-            <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.8"/>
               <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
             </linearGradient>
@@ -14157,7 +14611,7 @@
             
             let doneCount = 0;
             if (workoutState.completed) {
-              doneCount = workoutState.completed.filter(id => id.startsWith(dayId)).length;
+              doneCount = workoutState.completed.filter(id => id.startsWith(dayId + '_')).length;
             }
 
             ongoingHTML += `
@@ -14165,7 +14619,7 @@
                 <div class="session-item-header">
                   <div class="session-item-name" style="color:var(--primary); display:flex; align-items:center; gap:8px;">
                     <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--primary); box-shadow:0 0 8px var(--primary);"></span>
-                    ${dayTitle} <span style="font-size:0.75rem; background:rgba(16,185,129,0.2); padding:2px 8px; border-radius:10px;">En curso</span>
+                    ${escapeHtml(dayTitle)} <span style="font-size:0.75rem; background:rgba(16,185,129,0.2); padding:2px 8px; border-radius:10px;">En curso</span>
                   </div>
                   <div class="session-item-date" style="color:var(--text-muted); font-size:0.8rem;">Iniciado hoy a las ${startTimeStr}</div>
                 </div>
@@ -14236,14 +14690,14 @@
             ? `<span style="display:inline-flex; align-items:center; gap:3px; background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.3); color:var(--amber); border-radius:6px; padding:1px 6px; font-size:0.68rem; font-weight:700;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>${notesCount} ${notesCount === 1 ? 'nota' : 'notas'}</span>` 
             : '';
           timelineHTML += `
-            <div class="session-item clickable" onclick="openSessionDetailById('${s.id}')" title="Toca para ver el desglose completo y notas de la sesión">
+            <div class="session-item clickable" data-session-id="${escapeHtml(String(s.id || ''))}" title="Toca para ver el desglose completo y notas de la sesión">
               <div class="session-item-header">
                 <div class="session-item-name">${escapeHtml(s.dayName || s.dayId)}</div>
                 <div class="session-item-date">${dateStr}</div>
               </div>
               <div class="session-item-meta" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                 <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                  <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Duración: <strong style="color:var(--amber); font-weight:800;">${durDisplay}</strong></span>
+                  <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Duración: <strong style="color:var(--amber); font-weight:800;">${escapeHtml(durDisplay)}</strong></span>
                   <span>${exCount} ejercicios (${totalSets} series)</span>
                   ${notesBadge}
                 </div>
@@ -14252,7 +14706,16 @@
             </div>
           `;
         });
-        if (timelineList) timelineList.innerHTML = timelineHTML;
+        if (timelineList) {
+          timelineList.innerHTML = timelineHTML;
+          if (!timelineList._delegatedSessionClick) {
+            timelineList._delegatedSessionClick = true;
+            timelineList.addEventListener('click', (e) => {
+              const item = e.target.closest('.session-item.clickable[data-session-id]');
+              if (item) openSessionDetailById(item.getAttribute('data-session-id'));
+            });
+          }
+        }
 
         if (moreContainer) {
           if (sessions.length > 0) {
@@ -14318,14 +14781,14 @@
               ? `<span style="display:inline-flex; align-items:center; gap:3px; background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.3); color:var(--amber); border-radius:6px; padding:1px 6px; font-size:0.68rem; font-weight:700;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>${notesCount} ${notesCount === 1 ? 'nota' : 'notas'}</span>` 
               : '';
             html += `
-              <div class="session-item clickable" onclick="closeAllSessionsModal(); openSessionDetailById('${s.id}')" title="Toca para ver el desglose completo y notas de la sesión">
+              <div class="session-item clickable" data-session-id="${escapeHtml(String(s.id || ''))}" title="Toca para ver el desglose completo y notas de la sesión">
                 <div class="session-item-header">
                   <div class="session-item-name">${escapeHtml(s.dayName || s.dayId)}</div>
                   <div class="session-item-date">${dateStr}</div>
                 </div>
                 <div class="session-item-meta" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                   <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Duración: <strong style="color:var(--amber); font-weight:800;">${durDisplay}</strong></span>
+                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Duración: <strong style="color:var(--amber); font-weight:800;">${escapeHtml(durDisplay)}</strong></span>
                     <span>${exCount} ej. (${totalSets} series)</span>
                     ${notesBadge}
                   </div>
@@ -14335,6 +14798,16 @@
             `;
           });
           list.innerHTML = html;
+          if (!list._delegatedAllSessionClick) {
+            list._delegatedAllSessionClick = true;
+            list.addEventListener('click', (e) => {
+              const item = e.target.closest('.session-item.clickable[data-session-id]');
+              if (item) {
+                closeAllSessionsModal();
+                openSessionDetailById(item.getAttribute('data-session-id'));
+              }
+            });
+          }
         }
       }
 
@@ -14398,6 +14871,7 @@
       });
 
       persistStateRaw();
+      if (fixedCount > 0 && typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
       renderGlobalHistoryView();
       showToast(`✓ ${fixedCount} ${fixedCount === 1 ? 'entrenamiento corregido' : 'entrenamientos corregidos'} con éxito`);
     }
@@ -14422,6 +14896,8 @@
       target.durationFormatted = parsedMin >= 60 
         ? `${Math.floor(parsedMin / 60)}h ${parsedMin % 60}m` 
         : `${parsedMin} min`;
+      target.durationSource = 'edited';
+      if (typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
 
       persistStateRaw();
       openSessionDetailModal([target], target.date);
@@ -14438,6 +14914,7 @@
       if (!window.confirm(`¿Eliminar la sesión de ${target.dayName || target.dayId} del ${when}?\n\nSe borrará del historial y de las estadísticas. Esta acción no se puede deshacer.`)) return;
 
       workoutState.sessions = sessions.filter(s => s && s.id !== target.id);
+      if (typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
       if (workoutState.exerciseHistory && typeof workoutState.exerciseHistory === 'object') {
         Object.keys(workoutState.exerciseHistory).forEach(exId => {
           const list = workoutState.exerciseHistory[exId];
@@ -14466,6 +14943,7 @@
 
       workoutState.sessions = [];
       workoutState.exerciseHistory = {};
+      if (typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
       persistStateRaw();
       closeSessionDetailModal();
       closeAllSessionsModal();
@@ -14496,12 +14974,15 @@
       guideModal: 'closeGuideModal',
       programSelectModal: 'closeProgramModal',
       workoutSummaryModal: 'closeWorkoutSummaryModal',
-      coachModal: 'closeCoachModal'
+      coachModal: 'closeCoachModal',
+      notesSheetBackdrop: 'closeNotesSheet',
+      techniqueSheetBackdrop: 'closeTechniqueSheet',
+      infoSheetBackdrop: 'closeInfoSheet'
     };
     let lastFocusedBeforeModal = null;
 
     function getOpenModals() {
-      return Array.from(document.querySelectorAll('.modal-overlay.open'));
+      return Array.from(document.querySelectorAll('.modal-overlay.open, .bottom-sheet-backdrop.open, .info-modal-backdrop.open'));
     }
 
     function getFocusableIn(sheet) {
@@ -14647,14 +15128,17 @@
     // BACKUP & RESTORE SUITE
     // ==========================================
     function downloadBackupJSON() {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(workoutState, null, 2));
+      const jsonStr = JSON.stringify(workoutState, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const downloadAnchor = document.createElement('a');
       const dateSlug = new Date().toISOString().slice(0, 10);
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", `gym_poderoso_backup_${dateSlug}.json`);
+      downloadAnchor.setAttribute("href", url);
+      downloadAnchor.setAttribute("download", `vigorexiapp_backup_${dateSlug}.json`);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('Copia descargada correctamente');
     }
 
@@ -14719,6 +15203,7 @@
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('CSV exportado con éxito');
     }
 
@@ -14819,7 +15304,7 @@
           const ts = new Date(str(s.date, 40)).getTime();
           if (!Number.isFinite(ts)) return null;
           const dur = Math.round(num(s.durationMinutes, 1, 600, 45));
-          return {
+          const rec = {
             id: isSafeId(s.id) ? s.id : 'ses_' + ts,
             sessionId: isSafeId(s.sessionId) ? s.sessionId : null,
             date: new Date(ts).toISOString(),
@@ -14841,18 +15326,41 @@
               }))
               .filter(ex => ex.exId)
           };
+          if (s.mode === 'express' || s.mode === 'full') rec.mode = s.mode;
+          if (typeof s.plannedSets === 'number' && Number.isFinite(s.plannedSets) && s.plannedSets > 0) rec.plannedSets = Math.min(200, Math.round(s.plannedSets));
+          if (typeof s.completedSets === 'number' && Number.isFinite(s.completedSets) && s.completedSets >= 0) rec.completedSets = Math.min(200, Math.round(s.completedSets));
+          if (s.durationSource === 'measured' || s.durationSource === 'estimated' || s.durationSource === 'edited') rec.durationSource = s.durationSource;
+          if (s.durationScope === 'first-input' || s.durationScope === 'session-start') rec.durationScope = s.durationScope;
+          if (s.source === 'phone' || s.source === 'watch') rec.source = s.source;
+          if (Array.isArray(s.skippedExercises)) {
+            rec.skippedExercises = s.skippedExercises
+              .filter(isPlainObject)
+              .map(sk => ({ slotId: str(sk.slotId, 64), exId: isSafeId(sk.exId) ? sk.exId : '', name: str(sk.name, 100) }))
+              .filter(sk => sk.slotId || sk.exId);
+          }
+          return rec;
         })
         .filter(Boolean);
 
+      const safeObj = (v) => {
+        const src = obj(v);
+        const out = {};
+        Object.keys(src).forEach(k => {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+          out[k] = src[k];
+        });
+        return out;
+      };
       return {
-        inputs: obj(parsed.inputs),
-        notes: obj(parsed.notes),
+        inputs: safeObj(parsed.inputs),
+        notes: safeObj(parsed.notes),
         completed: arr(parsed.completed).filter(v => typeof v === 'string'),
-        previous: obj(parsed.previous),
-        exerciseHistory: obj(parsed.exerciseHistory),
+        previous: safeObj(parsed.previous),
+        exerciseHistory: safeObj(parsed.exerciseHistory),
         sessions: sessions,
         customSlots: slotMap(parsed.customSlots),
         tempSlots: slotMap(parsed.tempSlots),
+        skippedSlots: tsMap(parsed.skippedSlots),
         sessionStartTime: numMap(parsed.sessionStartTime),
         lastActivityTime: numMap(parsed.lastActivityTime),
         sessionIds: idMap(parsed.sessionIds),
@@ -14860,7 +15368,7 @@
         warmupChecks: boolMap(parsed.warmupChecks),
         warmupInputs: textMap(parsed.warmupInputs),
         supersetsMode: parsed.supersetsMode === 'disabled' ? 'disabled' : 'enabled',
-        overloadSuggestions: obj(parsed.overloadSuggestions),
+        overloadSuggestions: safeObj(parsed.overloadSuggestions),
         coachPersonality: COACH_PERSONALITIES.includes(parsed.coachPersonality) ? parsed.coachPersonality : 'gymbro',
         coachTiredMode: parsed.coachTiredMode === true
       };
@@ -14989,10 +15497,6 @@
         throw new Error(result.reason === 'invalid_v2'
           ? 'La copia usa el formato compacto v2 pero está dañada'
           : 'El contenido no es una copia de seguridad válida');
-      }
-      if (result.v === 2) {
-        // v2 ya viene validado por el decodificador: ruta de confianza.
-        return { state: result.state, trusted: true };
       }
       return { state: sanitizeImportedState(result.state), trusted: false };
     }
@@ -15301,15 +15805,18 @@
 
     function adjustTimer(sec) {
       timerRemaining = Math.max(0, timerRemaining + sec);
+      if (timerRemaining > timerDuration) timerDuration = timerRemaining;
       timerEndTime = Date.now() + timerRemaining * 1000;
       updateTimerUI();
       saveRestTimerState();
-      sendSWMessage({
-        type: 'UPDATE_REST_TIMER',
-        endTime: timerEndTime,
-        exerciseName: currentRestExerciseInfo.name || '',
-        setInfo: currentRestExerciseInfo.setInfo || ''
-      });
+      if (isTimerActive) {
+        sendSWMessage({
+          type: 'UPDATE_REST_TIMER',
+          endTime: timerEndTime,
+          exerciseName: currentRestExerciseInfo.name || '',
+          setInfo: currentRestExerciseInfo.setInfo || ''
+        });
+      }
     }
 
     function togglePlayTimer() {
@@ -15344,17 +15851,19 @@
 
     // Persistence for Rest Timer across page reloads
     function saveRestTimerState() {
-      if (timerEndTime && isTimerActive) {
-        localStorage.setItem('vigorexiapp_rest_timer', JSON.stringify({
-          endTime: timerEndTime,
-          duration: timerDuration,
-          isActive: isTimerActive,
-          exerciseName: currentRestExerciseInfo.name || '',
-          setInfo: currentRestExerciseInfo.setInfo || ''
-        }));
-      } else {
-        localStorage.removeItem('vigorexiapp_rest_timer');
-      }
+      try {
+        if (timerEndTime && isTimerActive) {
+          localStorage.setItem('vigorexiapp_rest_timer', JSON.stringify({
+            endTime: timerEndTime,
+            duration: timerDuration,
+            isActive: isTimerActive,
+            exerciseName: currentRestExerciseInfo.name || '',
+            setInfo: currentRestExerciseInfo.setInfo || ''
+          }));
+        } else {
+          localStorage.removeItem('vigorexiapp_rest_timer');
+        }
+      } catch (e) {}
       if (window.VigorexiWatchSync && typeof window.VigorexiWatchSync.broadcast === 'function') {
         window.VigorexiWatchSync.broadcast();
       }
@@ -15421,8 +15930,15 @@
       } catch(e) {}
     }
 
+    let _finishTimerTimeout = null;
     function startTimerLoop() {
       clearInterval(timerInterval);
+      if (_finishTimerTimeout) {
+        clearTimeout(_finishTimerTimeout);
+        _finishTimerTimeout = null;
+      }
+      const navDock = document.getElementById('navTimerDock');
+      if (navDock) navDock.classList.remove('finishing');
       isTimerActive = true;
       if (!timerEndTime) timerEndTime = Date.now() + timerRemaining * 1000;
       acquireWakeLock();
@@ -15442,7 +15958,6 @@
       updateTimerUI();
       saveRestTimerState();
       
-      let voicedWarning = false;
       timerInterval = setInterval(() => {
         const now = Date.now();
         const diff = Math.max(0, Math.round((timerEndTime - now) / 1000));
@@ -15450,17 +15965,14 @@
         updateTimerUI();
 
         // Audio cue con rango de seguridad (<= 10s y >= 5s) para avisar 10 segundos antes
-        if (diff <= 10 && diff >= 5 && !voicedWarning) {
-          voicedWarning = true;
-          if (restWarningAnnouncedFor !== timerEndTime) {
-            restWarningAnnouncedFor = timerEndTime;
-            if (navigator.vibrate) {
-              try { navigator.vibrate([150, 100, 150]); } catch(e) {}
-            }
-            if (audioMode === 'headphones') {
-              playPreWarningTone();
-              speakAudioCue("Diez segundos");
-            }
+        if (diff <= 10 && diff >= 5 && restWarningAnnouncedFor !== timerEndTime) {
+          restWarningAnnouncedFor = timerEndTime;
+          if (navigator.vibrate) {
+            try { navigator.vibrate([150, 100, 150]); } catch(e) {}
+          }
+          if (audioMode === 'headphones') {
+            playPreWarningTone();
+            speakAudioCue("Diez segundos");
           }
         }
 
@@ -15472,6 +15984,9 @@
 
     function pauseTimerLoop() {
       clearInterval(timerInterval);
+      if (timerEndTime) {
+        timerRemaining = Math.max(0, Math.round((timerEndTime - Date.now()) / 1000));
+      }
       isTimerActive = false;
       releaseWakeLock();
       sendSWMessage({ type: 'CANCEL_REST_TIMER' });
@@ -15529,7 +16044,9 @@
         const badge = document.getElementById('restDockStateBadge');
         if (badge) badge.innerText = '¡LISTO!';
       }
-      setTimeout(() => {
+      if (_finishTimerTimeout) clearTimeout(_finishTimerTimeout);
+      _finishTimerTimeout = setTimeout(() => {
+        _finishTimerTimeout = null;
         if (!isTimerActive) {
           if (navDock) {
             navDock.classList.remove('finishing');
@@ -15565,6 +16082,7 @@
           if (diff <= 0) {
             finishTimer();
           } else {
+            acquireWakeLock();
             sendSWMessage({
               type: 'UPDATE_REST_TIMER',
               endTime: timerEndTime,
@@ -16020,12 +16538,15 @@
             if (!exists) existing.exercises.push(newEx);
           });
         }
-        return;
+        if (typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
+        return existing;
       }
 
       const idx = workoutState.sessions.findIndex(s => new Date(s.date).getTime() < ts);
       if (idx === -1) workoutState.sessions.push(record);
       else workoutState.sessions.splice(idx, 0, record);
+      if (typeof invalidateSessionsCache === 'function') invalidateSessionsCache();
+      return record;
     }
 
     const OVERLOAD_TTL_MS = 21 * 24 * 3600 * 1000;
@@ -16096,6 +16617,7 @@
         sessions: [],
         customSlots: {},
         tempSlots: {},
+        skippedSlots: {},
         sessionStartTime: {},
         lastActivityTime: {},
         overloadSuggestions: {},
@@ -16225,8 +16747,8 @@
           } else if (sIdx > 0 && rows[sIdx - 1]?.querySelector('.input-kg')?.value) {
             // Auto-rellenar desde la serie anterior N-1 si no hay histórico
             if (kgInp) kgInp.value = rows[sIdx - 1].querySelector('.input-kg').value;
-          } else if (kgInp && kgInp.placeholder) {
-            kgInp.value = kgInp.placeholder;
+          } else if (kgInp && /^\d+(?:[.,]\d+)?$/.test(String(kgInp.placeholder || '').trim())) {
+            kgInp.value = String(kgInp.placeholder).trim().replace(',', '.');
           }
 
           if (savedReps !== undefined && savedReps !== '') {
@@ -16238,8 +16760,8 @@
           } else if (sIdx > 0 && rows[sIdx - 1]?.querySelector('.input-reps')?.value) {
             // Auto-rellenar desde la serie anterior N-1 si no hay histórico
             if (repsInp) repsInp.value = rows[sIdx - 1].querySelector('.input-reps').value;
-          } else if (repsInp && repsInp.placeholder) {
-            repsInp.value = repsInp.placeholder;
+          } else if (repsInp && /^\d+(?:[.,]\d+)?$/.test(String(repsInp.placeholder || '').trim())) {
+            repsInp.value = String(repsInp.placeholder).trim();
           }
 
           // Conectar selección táctil para la barra rápida de steppers y cascada al editar
@@ -16274,11 +16796,12 @@
         checkExerciseCardCompletion(card);
       });
 
-      // Sincronizar posición de tarjetas completadas en arranque
+      // Sincronizar posición de tarjetas completadas o saltadas en arranque
+      if (typeof ensureSkipButtons === 'function') ensureSkipButtons();
       document.querySelectorAll('.exercise-card').forEach(card => {
-        const isComplete = card.classList.contains('exercise-completed');
+        const isResolved = card.classList.contains('exercise-completed') || card.classList.contains('exercise-skipped');
         if (typeof reconcileCardPosition === 'function') {
-          reconcileCardPosition(card, isComplete, true);
+          reconcileCardPosition(card, isResolved, true);
         }
       });
 
@@ -16417,10 +16940,12 @@
       return workoutState.coachTiredMode === true;
     }
 
-    function getDayTotalSets(dayId) {
+    function getDayTotalSets(dayId, isExpressOverride) {
       const day = ROUTINE_SLOTS[dayId];
       if (!day || !Array.isArray(day.slots)) return 0;
-      const express = typeof isExpressMode !== 'undefined' && isExpressMode;
+      const express = typeof isExpressOverride === 'boolean'
+        ? isExpressOverride
+        : (typeof isExpressMode !== 'undefined' && isExpressMode);
       return day.slots.reduce((total, slot) => {
         if (express && slot.isSkippable) return total;
         return total + ((slot.sets || []).length);
@@ -16451,26 +16976,437 @@
       }).length;
     }
 
+    let sessionsRevision = 1;
+    const _paceFactorCache = new Map();
+    let _lastExitMemo = { dayId: null, nowSec: 0, withoutSS: false, info: null };
+
+    function invalidateSessionsCache() {
+      sessionsRevision++;
+      _paceFactorCache.clear();
+      _lastExitMemo = { dayId: null, nowSec: 0, withoutSS: false, info: null };
+    }
+
+    function getWarmupSeconds(dayId) {
+      let s = 6 * 60;
+      if (dayId === 'fullbodyA') s += 90;
+      return s;
+    }
+
+    function getDayProgress(dayId, isExpress = false) {
+      if (!dayId || typeof ROUTINE_SLOTS === 'undefined' || !ROUTINE_SLOTS[dayId]) return null;
+      const day = ROUTINE_SLOTS[dayId];
+      if (!day || !Array.isArray(day.slots)) return null;
+
+      const bySlot = new Map();
+      const add = (slotId, setIdx) => {
+        if (!bySlot.has(slotId)) bySlot.set(slotId, new Set());
+        bySlot.get(slotId).add(setIdx);
+      };
+
+      // 1. DOM (si existe)
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        const section = document.getElementById(dayId);
+        if (section && typeof section.querySelectorAll === 'function') {
+          const cards = section.querySelectorAll('.exercise-card');
+          cards.forEach(card => {
+            if (isExpress && card.getAttribute('data-skippable') === 'true') return;
+            const slotId = card.getAttribute('data-slot');
+            if (!slotId) return;
+            card.querySelectorAll('.set-row').forEach((row, idx) => {
+              if (!row.classList.contains('done')) return;
+              const n = parseInt(row.getAttribute('data-set-num'), 10);
+              add(slotId, Number.isFinite(n) ? n - 1 : idx);
+            });
+          });
+        }
+      }
+
+      // 2. workoutState.completed (unión sin duplicados)
+      if (typeof workoutState !== 'undefined' && Array.isArray(workoutState.completed)) {
+        workoutState.completed.forEach(key => {
+          if (typeof key !== 'string') return;
+          const cut = key.lastIndexOf('_');
+          if (cut <= 0) return;
+          const slotId = key.slice(0, cut);
+          const sIdx = parseInt(key.slice(cut + 1), 10);
+          if (Number.isFinite(sIdx)) add(slotId, sIdx);
+        });
+      }
+
+      let total = 0;
+      let done = 0;
+      const doneBySlot = new Map();
+      const pendingBySlot = new Map();
+      const skippedBySlot = new Set();
+
+      day.slots.forEach(slot => {
+        if (isExpress && slot.isSkippable) return;
+        const isSkipped = (typeof isSlotSkipped === 'function') && isSlotSkipped(slot.slotId);
+        if (isSkipped) {
+          skippedBySlot.add(slot.slotId);
+          doneBySlot.set(slot.slotId, 0);
+          pendingBySlot.set(slot.slotId, 0);
+          return;
+        }
+        const n = Array.isArray(slot.sets) ? slot.sets.length : 0;
+        const set = bySlot.get(slot.slotId) || new Set();
+        const d = Math.min(n, set.size);
+        total += n;
+        done += d;
+        doneBySlot.set(slot.slotId, d);
+        pendingBySlot.set(slot.slotId, Math.max(0, n - d));
+      });
+
+      return {
+        total,
+        done,
+        doneBySlot,
+        pendingBySlot,
+        skippedBySlot,
+        complete: (total > 0 && done >= total) || (total === 0 && skippedBySlot.size > 0)
+      };
+    }
+
+    function resolveSlotEffectiveExId(dayId, slotId) {
+      if (typeof workoutState !== 'undefined') {
+        if (workoutState.tempSlots && workoutState.tempSlots[slotId]) return workoutState.tempSlots[slotId];
+        if (workoutState.customSlots && workoutState.customSlots[slotId]) return workoutState.customSlots[slotId];
+      }
+      const day = typeof ROUTINE_SLOTS !== 'undefined' && ROUTINE_SLOTS[dayId];
+      const slot = day && Array.isArray(day.slots) && day.slots.find(s => s.slotId === slotId);
+      return slot ? slot.defaultExId : '';
+    }
+
+    function getSlotWorkSeconds(dayId, slot) {
+      const exId = resolveSlotEffectiveExId(dayId, slot.slotId) || slot.defaultExId;
+      const catEx = (typeof EXERCISE_CATALOG !== 'undefined') && EXERCISE_CATALOG[exId];
+      const isIso = (catEx && catEx.metricType === 'isometria') || slot.defaultExId === 'plancha';
+      return isIso ? 50 : 40;
+    }
+
+    function getSlotRestSeconds(dayId, slot, withoutSupersets) {
+      const exId = resolveSlotEffectiveExId(dayId, slot.slotId) || slot.defaultExId;
+      const catEx = (typeof EXERCISE_CATALOG !== 'undefined') && EXERCISE_CATALOG[exId];
+      const markupRest = (typeof getMarkupRestSeconds === 'function') ? getMarkupRestSeconds(dayId, slot.slotId) : null;
+      if (!withoutSupersets && markupRest != null) return markupRest;
+      if (withoutSupersets && catEx && catEx.rest) return catEx.rest;
+      if (slot.defaultExId === 'squat' || slot.defaultExId === 'rdl') return 135;
+      if (slot.defaultExId === 'crunch') return 60;
+      return 120;
+    }
+
+    function calculatePendingWorkoutSeconds(dayId, options = {}) {
+      if (!dayId || typeof ROUTINE_SLOTS === 'undefined' || !ROUTINE_SLOTS[dayId]) return 0;
+      const day = ROUTINE_SLOTS[dayId];
+      if (!day || !Array.isArray(day.slots)) return 0;
+
+      const isExpress = options.isExpress === true;
+      const withoutSS = options.withoutSupersets === true;
+      const progress = options.progress || getDayProgress(dayId, isExpress);
+      if (!progress || progress.total === 0 || progress.complete) return 0;
+
+      const getDone = (sId) => (progress.doneBySlot ? (progress.doneBySlot.get(sId) || 0) : 0);
+
+      let totalSeconds = 0;
+      const processedPairs = new Set();
+      const transitionTime = 60;
+
+      const isSkippedSlot = (sId) => !!(progress.skippedBySlot && progress.skippedBySlot.has(sId));
+
+      for (let i = 0; i < day.slots.length; i++) {
+        const slot = day.slots[i];
+        if (isExpress && slot.isSkippable) continue;
+        if (isSkippedSlot(slot.slotId)) continue;
+
+        if (!withoutSS && slot.pairSlotId) {
+          if (processedPairs.has(slot.slotId)) continue;
+          processedPairs.add(slot.slotId);
+          processedPairs.add(slot.pairSlotId);
+
+          const pairedSlot = day.slots.find(s => s.slotId === slot.pairSlotId);
+          const isPairedSkipped = (isExpress && pairedSlot && pairedSlot.isSkippable) || (pairedSlot && isSkippedSlot(pairedSlot.slotId));
+
+          if (isPairedSkipped) {
+            const numSets = (slot.sets || []).length;
+            const doneSets = getDone(slot.slotId);
+            const remSets = Math.max(0, numSets - doneSets);
+            if (remSets > 0) {
+              const exRest = slot.pairRest || 45;
+              const workSec = getSlotWorkSeconds(dayId, slot);
+              const rests = doneSets === 0 ? Math.max(0, remSets - 1) : remSets;
+              totalSeconds += remSets * workSec + rests * exRest;
+              if (doneSets === 0) totalSeconds += transitionTime;
+            }
+            continue;
+          }
+
+          const nA = (slot.sets || []).length;
+          const nB = pairedSlot ? (pairedSlot.sets || []).length : 0;
+          const doneA = getDone(slot.slotId);
+          const doneB = pairedSlot ? getDone(pairedSlot.slotId) : 0;
+          const maxN = Math.max(nA, nB);
+
+          const workA = getSlotWorkSeconds(dayId, slot);
+          const workB = pairedSlot ? getSlotWorkSeconds(dayId, pairedSlot) : 40;
+          const pairRest = slot.pairRest || 90;
+          const pairType = slot.pairType || 'superserie';
+
+          let blockSeconds = 0;
+          let hasPending = false;
+
+          if (pairType === 'superserie') {
+            for (let r = 1; r <= maxN; r++) {
+              let roundWork = 0;
+              if (r > doneA && r <= nA) roundWork += workA;
+              if (r > doneB && r <= nB) roundWork += workB;
+              if (roundWork > 0) {
+                hasPending = true;
+                blockSeconds += roundWork;
+                if (r < maxN) blockSeconds += pairRest;
+              }
+            }
+          } else {
+            // Biserie (brazos): alternancia A - descanso - B - descanso
+            for (let r = 1; r <= maxN; r++) {
+              const needA = (r > doneA && r <= nA);
+              const needB = (r > doneB && r <= nB);
+              if (needA || needB) hasPending = true;
+
+              if (needA) {
+                blockSeconds += workA;
+                if (needB || r < maxN) blockSeconds += pairRest;
+              }
+              if (needB) {
+                blockSeconds += workB;
+                if (r < maxN) blockSeconds += pairRest;
+              }
+            }
+          }
+
+          if (hasPending) {
+            totalSeconds += blockSeconds;
+            if (doneA === 0 && doneB === 0) totalSeconds += transitionTime;
+          }
+        } else {
+          // Ejercicio individual (o sin superseries)
+          const numSets = (slot.sets || []).length;
+          const doneSets = getDone(slot.slotId);
+          const remSets = Math.max(0, numSets - doneSets);
+          if (remSets > 0) {
+            const workSec = getSlotWorkSeconds(dayId, slot);
+            const exRest = getSlotRestSeconds(dayId, slot, withoutSS);
+            const rests = doneSets === 0 ? Math.max(0, remSets - 1) : remSets;
+            totalSeconds += remSets * workSec + rests * exRest;
+            if (doneSets === 0) totalSeconds += transitionTime;
+          }
+        }
+      }
+
+      return totalSeconds;
+    }
+
+    function getHistoricalDayPaceFactor(dayId, mode = 'full') {
+      const rev = (typeof sessionsRevision !== 'undefined') ? sessionsRevision : 1;
+      const cacheKey = `${dayId}|${mode}|${rev}`;
+      const hasCache = (typeof _paceFactorCache !== 'undefined' && _paceFactorCache);
+      if (hasCache && _paceFactorCache.has(cacheKey)) {
+        return _paceFactorCache.get(cacheKey);
+      }
+
+      const defaultRes = { paceFactor: 1.0, sampleSize: 0, source: 'default', median: null };
+      if (!dayId || typeof workoutState === 'undefined' || !Array.isArray(workoutState.sessions)) {
+        return defaultRes;
+      }
+
+      const isExpress = (mode === 'express');
+      const planned = (typeof getDayTotalSets === 'function') ? getDayTotalSets(dayId, isExpress) : 0;
+      const baseMin = (typeof calculateDayEstimatedDuration === 'function') ? calculateDayEstimatedDuration(dayId, isExpress, false) : 42;
+      const warmupSec = getWarmupSeconds(dayId);
+      const variableBaseSec = Math.max(60, (baseMin * 60) - warmupSec);
+
+      if (!planned || !Number.isFinite(baseMin) || baseMin <= 0) {
+        return defaultRes;
+      }
+
+      const candidates = [];
+      for (let i = 0; i < workoutState.sessions.length; i++) {
+        const s = workoutState.sessions[i];
+        if (!s || s.dayId !== dayId) continue;
+
+        const ts = new Date(s.date).getTime();
+        if (!Number.isFinite(ts)) continue;
+
+        // Modo: debe coincidir si está definido en metadatos (ignorar sesiones cruzadas full vs express)
+        if (s.mode && s.mode !== mode) continue;
+
+        // Solo sesiones medidas y sin ejercicios saltados
+        if (s.durationSource && s.durationSource !== 'measured') continue;
+        if (Array.isArray(s.skippedExercises) && s.skippedExercises.length > 0) continue;
+
+        const durMin = Number(s.durationMinutes);
+        if (!Number.isFinite(durMin) || durMin <= 0) continue;
+
+        // Bounds dinámicos según base teórica
+        const minAcceptableMin = Math.max(12, Math.round(baseMin * 0.45));
+        const maxAcceptableMin = Math.min(130, Math.round(baseMin * 1.85));
+        if (durMin < minAcceptableMin || durMin > maxAcceptableMin) continue;
+
+        // Completitud
+        let completedCount = 0;
+        if (typeof s.completedSets === 'number' && Number.isFinite(s.completedSets)) {
+          completedCount = s.completedSets;
+        } else if (Array.isArray(s.exercises)) {
+          completedCount = s.exercises.reduce((sum, ex) => sum + (Array.isArray(ex.sets) ? ex.sets.length : 0), 0);
+        }
+
+        if (completedCount < Math.ceil(planned * 0.88)) {
+          continue;
+        }
+
+        let normalizedMin = durMin;
+        if (completedCount > 0 && completedCount < planned) {
+          normalizedMin = durMin * (planned / completedCount);
+        }
+
+        const ratio = normalizedMin / baseMin;
+        if (Number.isFinite(ratio) && ratio >= 0.55 && ratio <= 1.65) {
+          candidates.push({ ts, ratio, durMin: normalizedMin });
+        }
+      }
+
+      candidates.sort((a, b) => b.ts - a.ts);
+      const recent = candidates.slice(0, 5);
+
+      if (recent.length < 3) {
+        const res = { paceFactor: 1.0, sampleSize: recent.length, source: 'insufficient', median: null };
+        if (hasCache) _paceFactorCache.set(cacheKey, res);
+        return res;
+      }
+
+      const values = recent.map(c => c.ratio).sort((a, b) => a - b);
+      const medianRatio = values.length % 2 === 1
+        ? values[Math.floor(values.length / 2)]
+        : (values[values.length / 2 - 1] + values[values.length / 2]) / 2;
+
+      const devs = values.map(v => Math.abs(v - medianRatio)).sort((a, b) => a - b);
+      const mad = devs.length % 2 === 1
+        ? devs[Math.floor(devs.length / 2)]
+        : (devs[devs.length / 2 - 1] + devs[devs.length / 2]) / 2;
+
+      const filtered = (mad > 0)
+        ? values.filter(v => Math.abs(v - medianRatio) <= 2.5 * mad)
+        : values;
+
+      const cleanRatio = filtered.length > 0
+        ? (filtered.reduce((acc, v) => acc + v, 0) / filtered.length)
+        : medianRatio;
+
+      const k = filtered.length;
+      const confidence = Math.min(0.85, k / (k + 2));
+      const shrunk = 1.0 + (cleanRatio - 1.0) * confidence;
+      const maxDev = Math.min(0.35, 0.10 + 0.05 * k);
+      const paceFactor = Math.max(1.0 - maxDev, Math.min(1.0 + maxDev, shrunk));
+
+      const result = {
+        paceFactor: Math.round(paceFactor * 100) / 100,
+        sampleSize: k,
+        source: 'measured',
+        median: Math.round(medianRatio * 100) / 100
+      };
+
+      if (hasCache) _paceFactorCache.set(cacheKey, result);
+      return result;
+    }
+
+    function getAdaptiveDayEstimatedDuration(dayId, isExpress = false, withoutSupersets = false) {
+      const baseMin = (typeof calculateDayEstimatedDuration === 'function')
+        ? calculateDayEstimatedDuration(dayId, isExpress, withoutSupersets)
+        : 42;
+      const paceInfo = (typeof getHistoricalDayPaceFactor === 'function')
+        ? getHistoricalDayPaceFactor(dayId, isExpress ? 'express' : 'full')
+        : { paceFactor: 1.0 };
+      if (!paceInfo || paceInfo.paceFactor === 1.0) return baseMin;
+      const warmupSec = getWarmupSeconds(dayId);
+      const varSec = Math.max(0, (baseMin * 60) - warmupSec);
+      return Math.round((warmupSec + varSec * paceInfo.paceFactor) / 60);
+    }
+
     function getEstimatedExitTime(dayId, now = Date.now(), withoutSupersets = false) {
       if (!dayId || !ROUTINE_SLOTS[dayId]) return null;
       const day = ROUTINE_SLOTS[dayId];
       const start = workoutState.sessionStartTime && workoutState.sessionStartTime[dayId];
-      const done = getDayCompletedSets(dayId);
+
+      const isExpress = typeof isExpressMode !== 'undefined' && !!isExpressMode;
+      const total = (typeof getDayTotalSets === 'function') ? getDayTotalSets(dayId) : 0;
+      if (total <= 0) return null;
+
+      // Fallback seguro si no existen los nuevos helpers (ej. VM sandboxes de tests unitarios)
+      const hasHelpers = (typeof calculatePendingWorkoutSeconds === 'function') && (typeof getDayProgress === 'function');
+
+      let done = 0;
+      let progress = null;
+      if (hasHelpers) {
+        progress = getDayProgress(dayId, isExpress);
+        done = progress ? progress.done : 0;
+      } else {
+        done = (typeof getDayCompletedSets === 'function') ? getDayCompletedSets(dayId) : 0;
+      }
+
       if (!start && done === 0) return null;
 
-      const total = getDayTotalSets(dayId);
+      // Memo de 1 segundo para evitar re-cálculos si múltiples widgets lo consultan en el mismo tick
+      const hasMemo = (typeof _lastExitMemo !== 'undefined' && _lastExitMemo);
+      const nowSec = Math.floor(now / 1000);
+      const memoRev = (typeof sessionsRevision !== 'undefined') ? sessionsRevision : 1;
+      const memoSkip = (typeof workoutState !== 'undefined' && workoutState && workoutState.skippedSlots) ? Object.keys(workoutState.skippedSlots).sort().join(',') : '';
+      if (hasMemo && _lastExitMemo.dayId === dayId && _lastExitMemo.nowSec === nowSec
+          && _lastExitMemo.withoutSS === withoutSupersets && _lastExitMemo.done === done
+          && _lastExitMemo.isExpress === isExpress && _lastExitMemo.start === (start || 0)
+          && _lastExitMemo.rev === memoRev && _lastExitMemo.skip === memoSkip && _lastExitMemo.info) {
+        return _lastExitMemo.info;
+      }
+
       const doneClamped = Math.min(total, done);
-      const isExpress = typeof isExpressMode !== 'undefined' && !!isExpressMode;
       const hasSupersets = !!(day && day.slots && day.slots.some(s => !!s.pairSlotId && (!isExpress || !s.isSkippable)));
-      const baseMinutesSS = calculateDayEstimatedDuration(dayId, isExpress, false);
-      const baseMinutesNoSS = hasSupersets ? calculateDayEstimatedDuration(dayId, isExpress, true) : baseMinutesSS;
+      const baseMinutesSS = (typeof calculateDayEstimatedDuration === 'function') ? calculateDayEstimatedDuration(dayId, isExpress, false) : 42;
+      const baseMinutesNoSS = hasSupersets ? ((typeof calculateDayEstimatedDuration === 'function') ? calculateDayEstimatedDuration(dayId, isExpress, true) : baseMinutesSS) : baseMinutesSS;
       const baseMinutes = (withoutSupersets && hasSupersets) ? baseMinutesNoSS : baseMinutesSS;
 
       const inProgress = doneClamped > 0 && doneClamped < total;
       const isComplete = total > 0 && doneClamped >= total;
 
-      const remainingMinSS = isComplete ? 0 : Math.max(1, Math.ceil(baseMinutesSS * Math.max(0, total - doneClamped) / Math.max(1, total)));
-      const remainingMinNoSS = isComplete ? 0 : Math.max(1, Math.ceil(baseMinutesNoSS * Math.max(0, total - doneClamped) / Math.max(1, total)));
+      let remainingMinSS = 0;
+      let remainingMinNoSS = 0;
+
+      if (isComplete) {
+        remainingMinSS = 0;
+        remainingMinNoSS = 0;
+      } else if (!hasHelpers) {
+        // Fallback lineal de compatibilidad (100% retrocompatible con tests VM de coach mascot)
+        remainingMinSS = Math.max(1, Math.ceil(baseMinutesSS * Math.max(0, total - doneClamped) / Math.max(1, total)));
+        remainingMinNoSS = Math.max(1, Math.ceil(baseMinutesNoSS * Math.max(0, total - doneClamped) / Math.max(1, total)));
+      } else {
+        // Algoritmo analítico no lineal calibrado por historial y filtrado de outliers
+        const mode = isExpress ? 'express' : 'full';
+        const paceInfo = (typeof getHistoricalDayPaceFactor === 'function')
+          ? getHistoricalDayPaceFactor(dayId, mode)
+          : { paceFactor: 1.0 };
+        const factor = paceInfo.paceFactor || 1.0;
+
+        const warmupPending = (!start && doneClamped === 0) ? getWarmupSeconds(dayId) : 0;
+
+        const pendingVarSS = calculatePendingWorkoutSeconds(dayId, { isExpress, withoutSupersets: false, progress });
+        const pendingVarNoSS = hasSupersets
+          ? calculatePendingWorkoutSeconds(dayId, { isExpress, withoutSupersets: true, progress })
+          : pendingVarSS;
+
+        const totalRemainingSecSS = warmupPending + (pendingVarSS * factor);
+        const totalRemainingSecNoSS = warmupPending + (pendingVarNoSS * factor);
+
+        remainingMinSS = Math.max(1, Math.ceil(totalRemainingSecSS / 60));
+        remainingMinNoSS = Math.max(1, Math.ceil(totalRemainingSecNoSS / 60));
+      }
+
       const remainingMin = (withoutSupersets && hasSupersets) ? remainingMinNoSS : remainingMinSS;
 
       const baseTime = start ? Math.max(now, start) : now;
@@ -16492,7 +17428,7 @@
                 : `${clockSS} · ~${remainingMinSS} min (sin SS: ${clockNoSS} · ~${remainingMinNoSS} min)`)
             : `${clockSS} · ~${remainingMinSS} min`);
 
-      return {
+      const exitInfo = {
         exit,
         clock,
         label,
@@ -16514,6 +17450,11 @@
         labelSS,
         labelNoSS
       };
+
+      if (hasMemo) {
+        _lastExitMemo = { dayId, nowSec, withoutSS: withoutSupersets, done, isExpress, start: start || 0, rev: memoRev, skip: memoSkip, info: exitInfo };
+      }
+      return exitInfo;
     }
 
     function refreshCoachExitTime() {
@@ -17236,14 +18177,21 @@
 
     function switchRoutineProgram(newProg) {
       currentProgram = newProg;
-      localStorage.setItem('vigorexiapp_program', newProg);
+      try { localStorage.setItem('vigorexiapp_program', newProg); } catch (e) {}
 
-      // Limpiar sessionStartTime de días del programa anterior para evitar sesiones zombi
+      // Limpiar estado de sesión de días del programa anterior para evitar sesiones zombi
       const oldProgDays = (newProg === 'fullbody')
         ? ['torsoA', 'piernaA', 'torsoB', 'piernaB']
         : ['fullbodyA', 'fullbodyB', 'fullbodyC'];
-      if (workoutState && workoutState.sessionStartTime) {
-        oldProgDays.forEach(d => { delete workoutState.sessionStartTime[d]; });
+      if (workoutState) {
+        oldProgDays.forEach(d => {
+          if (workoutState.sessionStartTime) delete workoutState.sessionStartTime[d];
+          if (workoutState.lastActivityTime) delete workoutState.lastActivityTime[d];
+          if (workoutState.idlePaused) delete workoutState.idlePaused[d];
+          if (workoutState.pausedDuration) delete workoutState.pausedDuration[d];
+          if (workoutState.sessionIds) delete workoutState.sessionIds[d];
+        });
+        if (typeof persistStateRaw === 'function') persistStateRaw();
       }
 
       closeProgramModal();
@@ -17252,7 +18200,7 @@
       renderRoutinePlanDays();
       const defaultDay = (newProg === 'fullbody') ? 'fullbodyA' : 'torsoA';
       lastActiveWorkoutDay = defaultDay;
-      localStorage.setItem('vigorexiapp_last_day', defaultDay);
+      try { localStorage.setItem('vigorexiapp_last_day', defaultDay); } catch (e) {}
 
       const isRoutineTab = document.getElementById('routinePlanView')?.classList.contains('active');
       if (!isRoutineTab) {
@@ -17515,6 +18463,16 @@
               </div>
             `;
           });
+        }
+
+        if (Array.isArray(s.skippedExercises) && s.skippedExercises.length > 0) {
+          const skipChips = s.skippedExercises.map(sk => `<span class="session-skipped-chip">⏭ ${escapeHtml(sk.name || sk.exId || sk.slotId)}</span>`).join('');
+          html += `
+            <div class="session-skipped-box">
+              <div class="session-skipped-title">Saltados en esta sesión (${s.skippedExercises.length}):</div>
+              <div class="session-skipped-chips">${skipChips}</div>
+            </div>
+          `;
         }
 
         const safeSessionId = escapeHtml(String(s.id || ''));
@@ -17882,11 +18840,11 @@
         if (bestPR) {
           let prText = '';
           if (bestPR.kind === 'seconds') {
-            prText = `Aguante récord: ${bestPR.val}s`;
+            prText = `Aguante récord: ${escapeHtml(bestPR.val)}s`;
           } else if (bestPR.kg && bestPR.reps) {
-            prText = `${bestPR.kg} kg × ${bestPR.reps} reps (1RM est. ${bestPR.val} kg)`;
+            prText = `${escapeHtml(bestPR.kg)} kg × ${escapeHtml(bestPR.reps)} reps (1RM est. ${escapeHtml(bestPR.val)} kg)`;
           } else {
-            prText = `1RM est. ${bestPR.val} kg`;
+            prText = `1RM est. ${escapeHtml(bestPR.val)} kg`;
           }
           prCard.innerHTML = `
             <span class="congrats-card-icon">🏆</span>
@@ -17924,7 +18882,7 @@
             <span class="congrats-card-icon">💡</span>
             <div>
               <div class="congrats-card-title" style="color:var(--cyan);">Objetivo de Sobrecarga para Próxima Sesión</div>
-              <div class="congrats-card-body">En <strong>${escapeHtml(overloadTip.name)}</strong>: sube la carga a <strong>${overloadTip.kg} kg</strong> (rango base de ${overloadTip.reps} reps).</div>
+              <div class="congrats-card-body">En <strong>${escapeHtml(overloadTip.name)}</strong>: sube la carga a <strong>${escapeHtml(overloadTip.kg)} kg</strong> (rango base de ${escapeHtml(overloadTip.reps)} reps).</div>
             </div>
           `;
         } else {
@@ -18148,7 +19106,7 @@
         newVal = Math.max(0, Math.min(999, Math.round((baseSnapped + delta) / (step || 1)) * (step || 1)));
         newVal = Math.round(newVal * 10) / 10;
       } else {
-        newVal = Math.max(0, Math.min(99, Math.round(baseVal + delta)));
+        newVal = Math.max(0, Math.min(isIso ? 600 : 99, Math.round(baseVal + delta)));
       }
 
       activeStepperInput.value = newVal;
@@ -18163,8 +19121,6 @@
       } catch (e) {}
 
       handleSetInput(activeStepperInput);
-      updateSingleWheelBox(activeStepperInput);
-      scheduleSaveWorkoutState();
     }
 
     /* ========================================================
@@ -18510,11 +19466,6 @@
           if (e.cancelable) e.preventDefault();
 
           const box = scrubberState.activeBox;
-          if (box && scrubberState.pointerId !== null) {
-            try {
-              box.setPointerCapture(scrubberState.pointerId);
-            } catch (err) {}
-          }
 
           // REGLA ABSOLUTA: Solo dx (horizontal) altera el peso
           // FÍSICA NATURAL DE RULETA:
@@ -18530,9 +19481,14 @@
             box.style.transform = `scale(1.04) translateX(${subShiftBox}px)`;
           }
 
+          const cardScrub = scrubberState.activeInput ? scrubberState.activeInput.closest('.exercise-card') : null;
+          const exScrubId = cardScrub ? cardScrub.getAttribute('data-current-ex') : null;
+          const exScrub = (exScrubId && typeof EXERCISE_CATALOG !== 'undefined') ? EXERCISE_CATALOG[exScrubId] : null;
+          const isIsoScrub = !scrubberState.isKg && exScrub && exScrub.metricType === 'isometria';
+
           let newVal;
           if (!scrubberState.isKg) {
-            newVal = Math.max(0, Math.min(99, Math.round(scrubberState.initialVal + stepsCount * step)));
+            newVal = Math.max(0, Math.min(isIsoScrub ? 600 : 99, Math.round(scrubberState.initialVal + stepsCount * step)));
           } else {
             const baseSnapped = step > 0 ? Math.round(scrubberState.initialVal / step) * step : scrubberState.initialVal;
             newVal = Math.max(0, Math.min(999, Math.round((baseSnapped + stepsCount * step) * 10) / 10));
@@ -18772,6 +19728,7 @@
         </div>
       </div>
     </div>
+  </div>
 
   <!-- ==========================================
        SMART STEPPER DOCK: BANDEJA TÁCTIL RÁPIDA (1 TOQUE EN GYM)

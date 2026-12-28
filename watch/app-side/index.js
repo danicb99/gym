@@ -83,8 +83,12 @@ AppSideService(
             timeout: 10000
           })
 
-          const status = response ? (response.status || 200) : 0
+          const status = (response && typeof response.status === 'number') ? response.status : 0
           if (!response || status < 200 || status >= 300 || !response.body) {
+            if (response && status >= 200 && status < 300 && !response.body) {
+              res(null, { ok: true, session: null, status: status })
+              return
+            }
             console.log('[VigorexiApp Side] Respuesta HTTP no exitosa al consultar sesión:', status)
             res(null, { ok: false, session: null, status: status })
             return
@@ -122,9 +126,10 @@ AppSideService(
                 }
 
                 if (data.activeDayId) {
-                  // Descartar snapshots con más de 3 horas (180 minutos)
-                  const ageMinutes = (Date.now() - (data.timestamp || 0)) / 60000
-                  if (ageMinutes <= 180) {
+                  // Descartar snapshots con más de 8 horas (480 minutos) para alinear con el reloj
+                  const rawTs = Number(data.timestamp || (item.time ? item.time * 1000 : 0))
+                  const ageMinutes = rawTs > 0 ? (Date.now() - rawTs) / 60000 : 0
+                  if (ageMinutes >= -10 && ageMinutes <= 480) {
                     latestSession = data
                     break
                   }
@@ -145,11 +150,15 @@ AppSideService(
         // Retransmitir serie completada a la PWA con comprobación de estado HTTP
         try {
           const event = req.params
-          const envelope = (event && event.v) ? event : {
+          if (!event || typeof event !== 'object') {
+            res(null, { ok: false, status: 400, error: 'INVALID_PAYLOAD' })
+            return
+          }
+          const envelope = event.v ? event : {
             v: 1,
-            id: (event && event.id) || `watch-set-${Date.now()}`,
+            id: event.id || `watch-set-${Date.now()}`,
             type: 'SET_COMPLETED',
-            ts: (event && (event.ts || event.timestamp)) || Date.now(),
+            ts: event.ts || event.timestamp || Date.now(),
             src: 'watch',
             ...event,
             payload: event
@@ -166,12 +175,14 @@ AppSideService(
             timeout: 10000
           })
 
-          const status = response ? (response.status || 200) : 0
+          const status = (response && typeof response.status === 'number') ? response.status : 0
           if (response && status >= 200 && status < 300) {
             console.log('[VigorexiApp Side] Serie retransmitida con éxito:', envelope.id)
             res(null, { ok: true, id: envelope.id, status: status })
           } else {
-            const retryAfter = (response && response.headers && parseInt(response.headers['retry-after'], 10)) || 60
+            const headers = (response && response.headers) || {}
+            const rawRetry = headers['retry-after'] || headers['Retry-After'] || headers['RETRY-AFTER']
+            const retryAfter = Math.max(5, Math.min(600, parseInt(rawRetry, 10) || 60))
             console.log('[VigorexiApp Side] Error HTTP retransmitiendo serie:', status)
             res(null, { ok: false, id: envelope.id, status: status, retryAfter: retryAfter })
           }
@@ -179,15 +190,58 @@ AppSideService(
           console.log('[VigorexiApp Side] Excepción retransmitiendo serie:', err)
           res(null, { ok: false, status: 500, error: String(err) })
         }
+      } else if (req.method === 'EXERCISE_SKIPPED') {
+        try {
+          const event = req.params
+          if (!event || typeof event !== 'object') {
+            res(null, { ok: false, status: 400, error: 'INVALID_PAYLOAD' })
+            return
+          }
+          const envelope = event.v ? event : {
+            v: 1,
+            id: event.id || `watch-skip-${Date.now()}`,
+            type: 'EXERCISE_SKIPPED',
+            ts: event.ts || event.timestamp || Date.now(),
+            src: 'watch',
+            ...event,
+            payload: event
+          }
+          const response = await safeFetch(this, {
+            url: RELAY_WATCH_TO_PHONE,
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...getAuthHeaders(SYNC_CONFIG)
+            },
+            body: JSON.stringify(envelope),
+            timeout: 10000
+          })
+          const status = (response && typeof response.status === 'number') ? response.status : 0
+          if (response && status >= 200 && status < 300) {
+            res(null, { ok: true, id: envelope.id, status: status })
+          } else {
+            const headers = (response && response.headers) || {}
+            const rawRetry = headers['retry-after'] || headers['Retry-After'] || headers['RETRY-AFTER']
+            const retryAfter = Math.max(5, Math.min(600, parseInt(rawRetry, 10) || 60))
+            res(null, { ok: false, id: envelope.id, status: status, retryAfter: retryAfter })
+          }
+        } catch (err) {
+          console.log('[VigorexiApp Side] Error retransmitiendo ejercicio saltado:', err)
+          res(null, { ok: false, status: 500, error: String(err) })
+        }
       } else if (req.method === 'WORKOUT_FINISHED') {
         // Enviar resumen de sesión completada desde el reloj con comprobación de estado HTTP
         try {
           const event = req.params
-          const envelope = (event && event.v) ? event : {
+          if (!event || typeof event !== 'object') {
+            res(null, { ok: false, status: 400, error: 'INVALID_PAYLOAD' })
+            return
+          }
+          const envelope = event.v ? event : {
             v: 1,
-            id: (event && event.id) || `watch-fin-${Date.now()}`,
+            id: event.id || `watch-fin-${Date.now()}`,
             type: 'WORKOUT_FINISHED',
-            ts: (event && (event.ts || event.timestamp)) || Date.now(),
+            ts: event.ts || event.timestamp || Date.now(),
             src: 'watch',
             ...event,
             payload: event.summary ? event : { summary: event }
@@ -204,12 +258,14 @@ AppSideService(
             timeout: 10000
           })
 
-          const status = response ? (response.status || 200) : 0
+          const status = (response && typeof response.status === 'number') ? response.status : 0
           if (response && status >= 200 && status < 300) {
             console.log('[VigorexiApp Side] Fin de entreno retransmitido a la PWA con éxito:', envelope.id)
             res(null, { ok: true, id: envelope.id, status: status })
           } else {
-            const retryAfter = (response && response.headers && parseInt(response.headers['retry-after'], 10)) || 60
+            const headers = (response && response.headers) || {}
+            const rawRetry = headers['retry-after'] || headers['Retry-After'] || headers['RETRY-AFTER']
+            const retryAfter = Math.max(5, Math.min(600, parseInt(rawRetry, 10) || 60))
             console.log('[VigorexiApp Side] Error HTTP retransmitiendo fin de entreno:', status)
             res(null, { ok: false, id: envelope.id, status: status, retryAfter: retryAfter })
           }
@@ -223,31 +279,7 @@ AppSideService(
     },
 
     async onCall(req) {
-      console.log('[VigorexiApp Side] Evento onCall recibido:', req.method)
-
-      if (req.method === 'SET_COMPLETED') {
-        // Retransmitir la serie marcada en el reloj a la web móvil
-        try {
-          const payload = {
-            type: 'SET_COMPLETED',
-            ...req.params,
-            timestamp: Date.now()
-          }
-          await safeFetch(this, {
-            url: RELAY_WATCH_TO_PHONE,
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...getAuthHeaders(SYNC_CONFIG)
-            },
-            body: JSON.stringify(payload),
-            timeout: 10000
-          })
-          console.log('[VigorexiApp Side] Serie retransmitida a la PWA:', req.params)
-        } catch (err) {
-          console.log('[VigorexiApp Side] Error retransmitiendo serie:', err)
-        }
-      }
+      console.log('[VigorexiApp Side] Evento onCall ignorado (usar onRequest):', req && req.method)
     }
   })
 )

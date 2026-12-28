@@ -34,7 +34,7 @@ export function keepScreenActive(brightTimeMs = 45000) {
 
   try {
     if (typeof pauseDropWristScreenOff === 'function') {
-      pauseDropWristScreenOff({ time: 0 })
+      pauseDropWristScreenOff({ duration: 0 })
     }
   } catch (e) {}
 

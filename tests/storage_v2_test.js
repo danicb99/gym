@@ -1044,13 +1044,13 @@ test('loadWorkoutState: normaliza sesiones, notas y coach', function () {
 section('\uD83D\uDCE5 9. Importación de copias');
 // ===========================================================================
 
-test('parseBackupText: v2 entra por la ruta de confianza', function () {
+test('parseBackupText: v2 también se sanea por seguridad', function () {
   const h = createHarness();
   const text = JSON.stringify(S.encodeState(fixture));
   const result = h.call('parseBackupText', text);
-  assert.strictEqual(result.trusted, true);
-  assert.strictEqual(S.deepEqual(result.state, fixture), true);
-  assert.strictEqual(h.sanitizeCalls(), 0);
+  assert.strictEqual(result.trusted, false);
+  assert.strictEqual(result.state.__sanitized, true);
+  assert.strictEqual(h.sanitizeCalls(), 1);
 });
 
 test('parseBackupText: v1 se sanea', function () {
@@ -1146,11 +1146,11 @@ test('applyRestoredState: persiste, aplica la UI y difunde al reloj', function (
   assert.strictEqual(S.deepEqual(stored.state, JSON.parse(JSON.stringify(state))), true);
 });
 
-test('applyRestoredState: no sanea la ruta v2 (confianza)', function () {
+test('applyRestoredState: sanea también la ruta v2 por seguridad', function () {
   const h = createHarness();
   const parsed = h.call('parseBackupText', JSON.stringify(S.encodeState(fixture)));
   h.call('applyRestoredState', parsed.state);
-  assert.strictEqual(h.sanitizeCalls(), 0);
+  assert.strictEqual(h.sanitizeCalls(), 1);
 });
 
 test('applyRestoredState: si no puede persistir revierte la memoria', function () {

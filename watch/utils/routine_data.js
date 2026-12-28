@@ -137,7 +137,7 @@ export const EXERCISE_CATALOG = {
     muscle: "Pectoral Mayor",
     rest: 80,
     stepKg: 0.5,
-    alternatives: ["pec_deck", "press_maq_convergente"]
+    alternatives: ["pec_deck", "press_maq_convergente", "press_manc_plano"]
   },
   pec_deck: {
     id: "pec_deck",
@@ -145,7 +145,7 @@ export const EXERCISE_CATALOG = {
     muscle: "Pectoral Mayor",
     rest: 80,
     stepKg: 0.5,
-    alternatives: ["aperturas_polea", "press_maq_convergente"]
+    alternatives: ["aperturas_polea", "press_maq_convergente", "press_manc_plano"]
   },
 
   // --- TORSO A ---
@@ -317,7 +317,7 @@ export const EXERCISE_CATALOG = {
     id: "triceps1",
     name: "Tríceps Polea Alta",
     muscle: "Tríceps",
-    rest: 90,
+    rest: 45,
     stepKg: 0.5,
     alternatives: ["triceps_cuerda", "fondos_paralelas", "triceps_unilateral"]
   },
@@ -351,7 +351,7 @@ export const EXERCISE_CATALOG = {
     id: "biceps1",
     name: "Curl Bíceps Manc.",
     muscle: "Bíceps",
-    rest: 90,
+    rest: 45,
     stepKg: 0.5,
     alternatives: ["curl_barra_z", "curl_polea_baja", "curl_inclinado"]
   },
@@ -485,7 +485,7 @@ export const EXERCISE_CATALOG = {
     id: "gemelopie",
     name: "Gemelos De Pie",
     muscle: "Gastrocnemio",
-    rest: 90,
+    rest: 60,
     stepKg: 0.5,
     alternatives: ["gemelos_prensa", "gemelos_unilateral", "gemelos_multipower"]
   },
@@ -518,7 +518,7 @@ export const EXERCISE_CATALOG = {
     id: "plancha",
     name: "Plancha Abdominal",
     muscle: "Core",
-    rest: 60,
+    rest: 45,
     stepKg: 0.5,
     metricType: "isometria",
     alternatives: ["rueda_abdominal", "paseo_granjero", "pallof_press"]
@@ -720,7 +720,7 @@ export const EXERCISE_CATALOG = {
     id: "frances",
     name: "Press Francés",
     muscle: "Tríceps",
-    rest: 90,
+    rest: 45,
     stepKg: 0.5,
     alternatives: ["triceps_trasnuca_polea", "katana_extensions", "press_cerrado_banca"]
   },
@@ -752,7 +752,7 @@ export const EXERCISE_CATALOG = {
     id: "martillo",
     name: "Curl Martillo Manc.",
     muscle: "Braquial & Antebrazo",
-    rest: 90,
+    rest: 45,
     stepKg: 0.5,
     alternatives: ["curl_martillo_polea", "curl_inverso_barra", "curl_martillo_predicador"]
   },
@@ -913,7 +913,7 @@ export const EXERCISE_CATALOG = {
     id: "gemelosentado",
     name: "Gemelo Sentado Máq.",
     muscle: "Sóleo",
-    rest: 75,
+    rest: 60,
     stepKg: 0.5,
     alternatives: ["gemelo_sentado_barra", "gemelo_sentado_multipower", "gemelo_prensa_flex"]
   },
@@ -945,7 +945,7 @@ export const EXERCISE_CATALOG = {
     id: "crunch",
     name: "Crunch Polea Alta",
     muscle: "Recto Abdominal",
-    rest: 75,
+    rest: 60,
     stepKg: 0.5,
     alternatives: ["elevacion_piernas", "crunch_suelo_lastrado", "crunch_maquina"]
   },

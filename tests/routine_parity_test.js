@@ -74,6 +74,26 @@ expectedDays.forEach(dayId => {
 });
 
 console.log(`\n🎉 Total de slots verificados sin ninguna discrepancia: ${totalSlotsChecked}`);
+
+// 3. Verificación de paridad de EXERCISE_CATALOG (rest, alternatives, metricType)
+console.log('\n📚 3. Verificación de EXERCISE_CATALOG (descansos, alternativas y métricas):');
+const eMatchWeb = indexHtml.match(/const EXERCISE_CATALOG = ({[\s\S]*?});/);
+assert(eMatchWeb, 'EXERCISE_CATALOG debe estar definido en index.html');
+const webCatalog = JSON.parse(eMatchWeb[1]);
+const watchCatMatch = watchCode.match(/export const EXERCISE_CATALOG = (\{[\s\S]+?\n\};)/);
+assert(watchCatMatch, 'EXERCISE_CATALOG debe estar definido en watch/utils/routine_data.js');
+const watchCatalog = eval('(' + watchCatMatch[1].replace(/;\s*$/, '') + ')');
+
+let exChecked = 0;
+Object.keys(webCatalog).forEach(exId => {
+  assert(watchCatalog[exId], `Ejercicio ${exId} falta en reloj`);
+  assert.strictEqual(webCatalog[exId].rest, watchCatalog[exId].rest, `rest de ${exId} difiere (web=${webCatalog[exId].rest}, reloj=${watchCatalog[exId].rest})`);
+  assert.strictEqual(webCatalog[exId].metricType || null, watchCatalog[exId].metricType || null, `metricType de ${exId} difiere`);
+  assert.deepStrictEqual(webCatalog[exId].alternatives || [], watchCatalog[exId].alternatives || [], `alternatives de ${exId} difiere`);
+  exChecked++;
+});
+console.log(`  ✓ ${exChecked} ejercicios verificados (rest, metricType y alternatives 100% alineados)`);
+
 console.log('====================================================');
 console.log('✅ PRUEBA DE PARIDAD MÓVIL ↔ RELOJ SUPERADA');
 console.log('====================================================');

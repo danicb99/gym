@@ -2,13 +2,14 @@ const CACHE_NAME = 'vigorexiapp-v1.8.4-rev55';
 const NOTIF_TAG = 'vigorexiapp-rest';
 const BADGE_LIVE = './badge-timer.png?v=1';
 const BADGE_FINISHED = './badge-bell.png?v=1';
-const ICON_LIVE = './icon-192.png?v=3';
+const ICON_LIVE = './icon-192.png?v=2';
 const ICON_FINISHED = './icon-finished-192.png?v=1';
 
 const ASSETS = [
   './',
   './index.html',
   './reloj.html',
+  './rutina_movil.html',
   './qr_zepp.png',
   './watch_bridge.js',
   './storage_format.js?v=1',
@@ -24,11 +25,8 @@ const ASSETS = [
   './badge-bell.png?v=1',
   './icon-finished-192.png',
   './icon-finished-192.png?v=1',
-  './manifest.json',
   './manifest.json?v=2',
-  './icon-192.png',
   './icon-192.png?v=2',
-  './icon-512.png',
   './icon-512.png?v=2',
   './favicon.png'
 ];
@@ -83,8 +81,9 @@ self.addEventListener('fetch', (e) => {
 
   const isNav = e.request.mode === 'navigate' || e.request.destination === 'document' || url.pathname.endsWith('.html') || url.pathname.endsWith('/gym/') || url.pathname.endsWith('/gym');
 
-  // Network-first para páginas HTML para que cualquier actualización en GitHub se aplique de inmediato
-  if (isNav) {
+  // Network-first para páginas HTML y JS críticos para evitar desfases de versión tras actualizar
+  const isCoreScript = url.pathname.endsWith('/watch_bridge.js') || url.pathname.endsWith('/storage_format.js');
+  if (isNav || isCoreScript) {
     e.respondWith(
       fetch(e.request, { cache: 'reload' }).then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
@@ -152,7 +151,7 @@ function showLiveRestNotification(state, gen) {
     icon: ICON_LIVE,
     badge: BADGE_LIVE,
     tag: NOTIF_TAG,
-    data: { phase: 'live', restGen: gen !== undefined ? gen : currentRestGen, endTime: state.endTime },
+    data: { phase: 'live', restGen: gen !== undefined ? gen : currentRestGen, endTime: state.endTime, exerciseName: state.exerciseName || '' },
     silent: true,
     renotify: false,
     actions: [
@@ -288,8 +287,19 @@ self.addEventListener('notificationclick', (event) => {
   const action = event.action;
 
   if (action === 'add30') {
-    if (currentRestState && currentRestState.endTime) {
-      currentRestState.endTime += 30000;
+    const baseEndTime = (currentRestState && currentRestState.endTime)
+      || (event.notification && event.notification.data && Number(event.notification.data.endTime))
+      || 0;
+    if (baseEndTime > 0) {
+      if (!currentRestState) {
+        currentRestState = {
+          endTime: baseEndTime,
+          duration: 90,
+          exerciseName: (event.notification && event.notification.data && event.notification.data.exerciseName) || '',
+          setInfo: ''
+        };
+      }
+      currentRestState.endTime = Math.max(Date.now(), currentRestState.endTime) + 30000;
       const p = startLiveTicker(currentRestState);
       if (event.waitUntil) event.waitUntil(p);
       notifyClients({ type: 'REST_TIMER_ADJUSTED', delta: 30 });

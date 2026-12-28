@@ -4,17 +4,11 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-echo "🧪 Ejecutando suite de verificación..."
-node tests/verify_flow.js
-node tests/compat_test.js
-node tests/complete_set_test.js
-node tests/completed_exercises_reorder_test.js
-node tests/notification_replacement_and_badge_test.js
-node tests/alternatives_history_audit_test.js
-node tests/stepper_and_dial_test.js
-node tests/drum_wheel_visor_test.js
-node tests/mobile_wheel_box_test.js
-node tests/horizontal_wheel_roller_test.js
+echo "🧪 Ejecutando suite de verificación completa..."
+for t in tests/*.js; do
+  echo "→ $t"
+  node "$t"
+done
 
 echo "📦 Comprobando estado de git..."
 if [ -z "$(git status --porcelain)" ]; then

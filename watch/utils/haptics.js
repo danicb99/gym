@@ -6,6 +6,22 @@
 import { Vibrator } from '@zos/sensor'
 
 let vibratorInstance = null
+let activeVibrationTimers = []
+
+function clearVibrationTimers() {
+  for (let i = 0; i < activeVibrationTimers.length; i++) {
+    clearTimeout(activeVibrationTimers[i])
+  }
+  activeVibrationTimers = []
+}
+
+function scheduleVib(fn, delay) {
+  const id = setTimeout(() => {
+    activeVibrationTimers = activeVibrationTimers.filter(t => t !== id)
+    fn()
+  }, delay)
+  activeVibrationTimers.push(id)
+}
 
 function getVibrator() {
   if (!vibratorInstance) {
@@ -18,6 +34,14 @@ function getVibrator() {
   return vibratorInstance
 }
 
+export function stopVibration() {
+  clearVibrationTimers()
+  const vib = getVibrator()
+  if (vib) {
+    try { vib.stop() } catch (e) {}
+  }
+}
+
 /**
  * Vibración corta y sutil de confirmación al pulsar un botón
  */
@@ -25,8 +49,9 @@ export function vibrateShort() {
   const vib = getVibrator()
   if (vib) {
     try {
+      clearVibrationTimers()
       vib.start()
-      setTimeout(() => {
+      scheduleVib(() => {
         try { vib.stop() } catch (err) {}
       }, 50)
     } catch (e) {
@@ -43,23 +68,20 @@ export function vibrateRestFinished() {
   const vib = getVibrator()
   if (vib) {
     try {
+      clearVibrationTimers()
       // Ráfaga 1
       vib.start()
-      setTimeout(() => {
+      scheduleVib(() => {
         try { vib.stop() } catch (err) {}
-
-        // Pausa y Ráfaga 2
-        setTimeout(() => {
+        scheduleVib(() => {
           try {
             vib.start()
-            setTimeout(() => {
+            scheduleVib(() => {
               try { vib.stop() } catch (err) {}
-
-              // Ráfaga 3 final
-              setTimeout(() => {
+              scheduleVib(() => {
                 try {
                   vib.start()
-                  setTimeout(() => {
+                  scheduleVib(() => {
                     try { vib.stop() } catch (err) {}
                   }, 400)
                 } catch (err) {}
@@ -82,13 +104,14 @@ export function vibratePreWarning() {
   const vib = getVibrator()
   if (vib) {
     try {
+      clearVibrationTimers()
       vib.start()
-      setTimeout(() => {
+      scheduleVib(() => {
         try { vib.stop() } catch (err) {}
-        setTimeout(() => {
+        scheduleVib(() => {
           try {
             vib.start()
-            setTimeout(() => {
+            scheduleVib(() => {
               try { vib.stop() } catch (err) {}
             }, 80)
           } catch (err) {}
